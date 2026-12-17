@@ -35,7 +35,7 @@ All keys are optional. A missing key takes its default, unknown keys are ignored
 | `tags` | `daily-note`, the repo, theme tags | A fixed list, e.g. `[daily-note, "{repo}"]` | log |
 | `frontmatterExtras` | none | Extra fields to write. Supported: `machine` (lowercased `hostname`), `location` | log |
 | `locationHomePrefix` | unset | IPv4 prefix of the "home" network, e.g. `"192.168.1."`. With `location` in `frontmatterExtras`: `home-lan` if the default gateway starts with it, otherwise `off-lan`. Unset, or gateway unknown: `location` is omitted and the command says so | log |
-| `titleHeading` | `true` | Whether the body starts with a `# YYYY-MM-DD — Short title` heading | log |
+| `titleHeading` | `true` | Whether the body starts with a `# YYYY-MM-DD - Short title` heading | log |
 | `bodySections` | the sections in the runbook | Ordered list of `##` section names for the sections between the two fixed ones. `Handoff` always comes first and `Opened and Closed` last, whether listed or not, and a `Context for Future Sessions` or `Open Questions / Next Steps` entry is ignored | log |
 | `changeLog` | `off` | `compact`: also add a change-log entry to the current repo's `change-log.md`, if it has one (uncommitted) | log |
 

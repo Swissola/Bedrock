@@ -83,7 +83,7 @@ tags: [daily-note, widget-service, theme-tags]
 date: YYYY-MM-DD
 ---
 
-# YYYY-MM-DD — Short title
+# YYYY-MM-DD - Short title
 
 ## Handoff
 State: where things stand now, what is live and what is stale
@@ -130,7 +130,7 @@ An item stays in `## Open` until a session finishes or drops it. The file keeps 
 
 ### Coming back to the same repo the same day
 
-Append an `## Update (later same session) — ...` section to your existing note for that repo, rather than starting a new one. It keeps the full story in one place. Another repo's note from the same day is never appended to.
+Append an `## Update (later same session) - ...` section to your existing note for that repo, rather than starting a new one. It keeps the full story in one place. Another repo's note from the same day is never appended to.
 
 > **Different conventions in your own vault?** The folder, filename, template and same-day-same-repo rule above are the defaults. A vault that wants something else (a different folder layout, extra frontmatter, several notes per day) can say so in an optional `vault-config.md`. See [`docs/vault-config.md`](../docs/vault-config.md). With no such file, everything on this page applies as written.
 
