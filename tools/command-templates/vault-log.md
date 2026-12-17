@@ -3,7 +3,7 @@ description: Write this session as daily notes in the vault, one per repo worked
 argument-hint: [optional short topic for the working repo's note, otherwise inferred from the conversation]
 allowed-tools: Bash(bash "$HOME/.claude/hook-templates/session-start-vault-context.sh" --behind), PowerShell(bash "$HOME/.claude/hook-templates/session-start-vault-context.sh" --behind), Bash(bash "$HOME/.claude/hook-templates/session-start-vault-context.sh" --doc-behind), PowerShell(bash "$HOME/.claude/hook-templates/session-start-vault-context.sh" --doc-behind)
 ---
-<!-- bedrock-template: vault-log, version 10 -->
+<!-- bedrock-template: vault-log, version 11 -->
 
 See `runbooks/using-the-vault.md` in the vault, section 2, for the folder/filename convention and template this follows; this command automates it. Optional per-vault settings (folder layout, extra frontmatter, a change-log byproduct) live in `vault-config.md` at the vault root (`docs/vault-config.md`); with none, every setting takes its default.
 
@@ -35,7 +35,7 @@ If you have neither set of tools, stop and say so.
 | `tags` | `daily-note`, the repo, theme tags | A fixed list, e.g. `[daily-note, {repo}]`, replaces the default |
 | `frontmatterExtras` | *(none)* | Extra frontmatter fields to write. Supported: `machine`, `location` |
 | `locationHomePrefix` | *(unset)* | IPv4 prefix of the "home" network, e.g. `192.168.1.`. If set and `location` is requested: `home-lan` when the default gateway starts with it, otherwise `off-lan`. If unset, or you can't determine the gateway, omit `location` and say so |
-| `titleHeading` | `true` | Whether the body starts with a `# YYYY-MM-DD — Short title` heading |
+| `titleHeading` | `true` | Whether the body starts with a `# YYYY-MM-DD - Short title` heading |
 | `bodySections` | *(the template in step 9)* | An ordered list of `##` section names to use for the sections between the two fixed ones. `Handoff` always comes first and `Opened and Closed` last, whether listed or not; a `Context for Future Sessions` or `Open Questions / Next Steps` entry is ignored |
 | `changeLog` | `off` | `compact`: also add a change-log entry, see step 12 |
 | `vaultSync` | `git` | How the vault reaches other machines, used only for the closing reminder: `git` or anything else (e.g. `syncthing`) |
@@ -57,7 +57,7 @@ If you have neither set of tools, stop and say so.
    - **Possible match,** only for an untouched item with terms in backticks, and only in the working repo: `git log --since="<opened date> 00:00" --format=%h -i -F --grep=<term>`, and for a term that looks like a path `git log --since="<opened date> 00:00" --format=%h -- <term>`. Hashes only, never subjects. Put any hit in a "possibly done, unverified" group in the one question message, and leave the item open unless I say otherwise. Never close from a match.
    - **Other authors' items:** never edit another author's file. If one of their open items looks done from this session, report it with the evidence and leave the edit to them.
    - Put all questions in one message, each with a proposed answer (default: leave open).
-7. **Find or create each note.** List the resolved `dailyNotesPath` folder (names only, no note bodies; ignore `open-items-*`) and apply `appendRule`. To append, add a `## Update (later same session) — <short description>` section to the end of the existing note, rewrite its `## Handoff` in place (reading only that section) and add any items opened or closed to its `## Opened and Closed`. Otherwise create `<dailyNotesPath>/<filenamePattern>.md`.
+7. **Find or create each note.** List the resolved `dailyNotesPath` folder (names only, no note bodies; ignore `open-items-*`) and apply `appendRule`. To append, add a `## Update (later same session) - <short description>` section to the end of the existing note, rewrite its `## Handoff` in place (reading only that section) and add any items opened or closed to its `## Opened and Closed`. Otherwise create `<dailyNotesPath>/<filenamePattern>.md`.
 8. **Write one note per repo,** holding only the work done in that repo. A decision that spans repos goes in each affected note, with a `See also` wikilink to its siblings from this run.
 9. **Follow this template exactly** (adapt each section to what happened; use `bodySections` for the middle sections if set, omit the `#` heading if `titleHeading` is `false`). The handoff is what the next session reads by default, so keep it to six lines and make `Detail:` point at where the reasoning is:
 
@@ -69,7 +69,7 @@ tags: [daily-note, <repo name>, theme-tags]
 date: YYYY-MM-DD
 ---
 
-# YYYY-MM-DD — Short title
+# YYYY-MM-DD - Short title
 
 ## Handoff
 State: where things stand now, what is live and what is stale
