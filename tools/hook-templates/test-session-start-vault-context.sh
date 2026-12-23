@@ -2488,6 +2488,7 @@ test_context_mode_full_loads_the_contents_and_a_bad_value_falls_back_to_the_poin
 # replaces its context section; a vault without `vaultFormat: 2` is told to convert.
 
 OPEN_ITEMS_FILE=open-items-widget.md
+OPEN_HEADING='## Open'
 OLD_LAYOUT_TEXT="Vault uses the old layout"
 
 test_with_only_an_open_items_file_there_are_no_notes() {
@@ -2634,7 +2635,7 @@ test_sizes_is_silent_at_the_limits() {
   file_of_bytes "$vault/repos/widget/index.md" 15360
   file_of_bytes "$vault/repos/widget/context.md" 4096
   mkdir -p "$vault/daily-notes/alice"
-  { echo '## Open'; open_line_of 300; echo '## Closed'; open_line_of 400; } > "$vault/daily-notes/alice/$OPEN_ITEMS_FILE"
+  { echo "$OPEN_HEADING"; open_line_of 300; echo '## Closed'; open_line_of 400; } > "$vault/daily-notes/alice/$OPEN_ITEMS_FILE"
   assert_eq "everything at its limit, and a long line outside ## Open: nothing" "" "$(run_sizes "$repo" "$vault")"
   return 0
 }
@@ -2671,11 +2672,11 @@ test_sizes_counts_only_your_own_long_open_lines() {
   local repo vault out
   repo=$(fx_repo widget); vault=$(fx_vault)
   mkdir -p "$vault/daily-notes/alice" "$vault/daily-notes/dave"
-  { echo '## Open'; open_line_of 301; open_line_of 900; open_line_of 80; } > "$vault/daily-notes/alice/$OPEN_ITEMS_FILE"
-  { echo '## Open'; open_line_of 900; } > "$vault/daily-notes/dave/$OPEN_ITEMS_FILE"
+  { echo "$OPEN_HEADING"; open_line_of 301; open_line_of 900; open_line_of 80; } > "$vault/daily-notes/alice/$OPEN_ITEMS_FILE"
+  { echo "$OPEN_HEADING"; open_line_of 900; } > "$vault/daily-notes/dave/$OPEN_ITEMS_FILE"
   out=$(run_sizes "$repo" "$vault")
   assert_eq "two of yours, not dave's" "Size: 2 open lines in your open-items file are over 300 characters." "$out"
-  { echo '## Open'; open_line_of 301; } > "$vault/daily-notes/alice/$OPEN_ITEMS_FILE"
+  { echo "$OPEN_HEADING"; open_line_of 301; } > "$vault/daily-notes/alice/$OPEN_ITEMS_FILE"
   assert_eq "one is singular" "Size: 1 open line in your open-items file is over 300 characters." "$(run_sizes "$repo" "$vault")"
   return 0
 }
@@ -2686,7 +2687,7 @@ test_sizes_reads_a_flat_vault_and_needs_no_repo_doc() {
   rm "$vault/repos/widget/index.md"
   printf -- '---\ndailyNotesPath: Inbox/daily-notes\nreposPath: Projects/{repo}/index.md\n---\n' > "$vault/vault-config.md"
   mkdir -p "$vault/Inbox/daily-notes"
-  { echo '## Open'; open_line_of 301; } > "$vault/Inbox/daily-notes/$OPEN_ITEMS_FILE"
+  { echo "$OPEN_HEADING"; open_line_of 301; } > "$vault/Inbox/daily-notes/$OPEN_ITEMS_FILE"
   out=$(run_sizes "$repo" "$vault")
   assert_eq "the flat folder's file, with no repo doc" "Size: 1 open line in your open-items file is over 300 characters." "$out"
   return 0
@@ -2694,8 +2695,8 @@ test_sizes_reads_a_flat_vault_and_needs_no_repo_doc() {
 
 # `$2` copies of a two-byte character.
 accented() {
-  local i out=""
-  for ((i = 0; i < $1; i++)); do out="$out$(printf '\303\251')"; done
+  local count="$1" i out=""
+  for ((i = 0; i < count; i++)); do out="$out$(printf '\303\251')"; done
   printf '%s' "$out"
   return 0
 }
@@ -2705,9 +2706,9 @@ test_sizes_counts_characters_in_a_line_whatever_the_locale() {
   repo=$(fx_repo widget); vault=$(fx_vault)
   mkdir -p "$vault/daily-notes/alice"
   for loc in C C.UTF-8; do
-    { echo '## Open'; printf -- '- [ ] %s\n' "$(accented 294)"; } > "$vault/daily-notes/alice/$OPEN_ITEMS_FILE"
+    { echo "$OPEN_HEADING"; printf -- '- [ ] %s\n' "$(accented 294)"; } > "$vault/daily-notes/alice/$OPEN_ITEMS_FILE"
     assert_eq "$loc: 300 accented characters are within the limit" "" "$(LC_ALL=$loc run_sizes "$repo" "$vault")"
-    { echo '## Open'; printf -- '- [ ] %s\n' "$(accented 295)"; } > "$vault/daily-notes/alice/$OPEN_ITEMS_FILE"
+    { echo "$OPEN_HEADING"; printf -- '- [ ] %s\n' "$(accented 295)"; } > "$vault/daily-notes/alice/$OPEN_ITEMS_FILE"
     assert_contains "$loc: 301 accented characters are over it" "1 open line" "$(LC_ALL=$loc run_sizes "$repo" "$vault")"
   done
   return 0
@@ -2725,7 +2726,7 @@ test_sizes_counts_only_item_lines() {
   local repo vault
   repo=$(fx_repo widget); vault=$(fx_vault)
   mkdir -p "$vault/daily-notes/alice"
-  { echo '## Open'; printf 'prose %s\n' "$(head -c 400 /dev/zero | tr '\0' x)"; } > "$vault/daily-notes/alice/$OPEN_ITEMS_FILE"
+  { echo "$OPEN_HEADING"; printf 'prose %s\n' "$(head -c 400 /dev/zero | tr '\0' x)"; } > "$vault/daily-notes/alice/$OPEN_ITEMS_FILE"
   assert_eq "a long line that is not an item is not counted" "" "$(run_sizes "$repo" "$vault")"
   return 0
 }
@@ -2735,7 +2736,7 @@ test_sizes_with_no_author_name_reads_no_open_items() {
   repo=$(fx_repo widget); vault=$(fx_vault)
   git -C "$repo" config --unset user.name
   mkdir -p "$vault/daily-notes"
-  { echo '## Open'; open_line_of 301; } > "$vault/daily-notes/$OPEN_ITEMS_FILE"
+  { echo "$OPEN_HEADING"; open_line_of 301; } > "$vault/daily-notes/$OPEN_ITEMS_FILE"
   assert_eq "no name: a file in the unfilled author folder is nobody's" "" "$(run_sizes "$repo" "$vault")"
   return 0
 }
