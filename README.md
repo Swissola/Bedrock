@@ -19,7 +19,7 @@ These words are used in the same sense on every page.
 | **Daily note** | A log of one work session in one repo, written by the assistant when you ask. It lives in `daily-notes/<author>/` and is history, not reference. |
 | **Repo doc** | The vault's reference page for one codebase, `repos/<name>/index.md`: how that system works now. Not a log. |
 | **Runbook** | A step-by-step procedure for a recurring task, in `runbooks/`. |
-| **Open item** | A `- [ ]` line in your open-items file for a repo (`open-items-<repo>.md`, beside your daily notes), with the date it was opened. `/vault-log` moves the ones a session finished to `## Closed`; the rest stay where they are. |
+| **Open item** | A `- [ ]` line in your open-items file for a repo (`open-items-<repo>.md`, beside your daily notes), with the date it was opened, at most 300 characters (longer detail goes in the daily note it links to). `/vault-log` moves the ones a session finished to `## Closed`; the rest stay where they are. |
 | **Stale** | An open item older than `staleOpenItemDays` (30 by default). It is always put to you and always listed first, and age alone never closes or removes it. |
 | **Handoff** | The first section of a daily note, at most six lines: where things stand, what to check first, and where the detail is. It is what the next session reads by default. |
 | **Repo summary** | `repos/<name>/context.md`, under 4 KB: what the repo is, its layout, and its rules. `/vault-context` reads it in place of the full repo doc. |

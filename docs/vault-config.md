@@ -137,10 +137,10 @@ An **MCP backend** is the server that provides the `obsidian` MCP tools. Bedrock
 |---|---|---|
 | What it is | An Obsidian community plugin, the default in [`mcp-setup.md`](mcp-setup.md) | `@bitbonsai/mcpvault`, a standalone server |
 | Needs Obsidian open | Yes | No, it reads the files directly |
-| Tools the commands use | `vault_list`, `vault_read`, `vault_write`, `vault_append`, `vault_patch` | `list_directory`, `read_note`, `write_note` |
+| Tools the commands use | `vault_list`, `vault_read`, `vault_write`, `vault_append` | `list_directory`, `read_note`, `write_note`, `patch_note`, `get_note_outline`, `read_note_lines`, `search_notes` |
 | `backend` value | `rest-api` | `mcpvault` |
 
-The commands carry a small table mapping each operation to both and pick by what is available. The append operation differs deliberately. With the REST API backend the command reads and rewrites the whole note, because the surgical `vault_patch` tool is unreliable on some plugin versions (see the Known Gotchas table in [`mcp-setup.md`](mcp-setup.md#known-gotchas)). MCPVault uses `write_note` in `append` mode.
+The commands carry a small table mapping each operation to both and pick by what is available. The append operation differs deliberately. With the REST API backend the command reads and rewrites the whole note, because the surgical `vault_patch` tool is unreliable on some plugin versions (see the Known Gotchas table in [`mcp-setup.md`](mcp-setup.md#known-gotchas)). MCPVault uses `write_note` in `append` mode. MCPVault can also change single lines and read part of a note, so there `/vault-log` patches the changed lines of an open-items file and `/vault-context` reads only its `## Open` lines.
 
 ## Examples
 

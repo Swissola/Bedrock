@@ -184,6 +184,14 @@ session-start-vault-context@@f2g@@tools/hook-templates/session-start-vault-conte
 session-start-vault-context@@f2h@@tools/hook-templates/session-start-vault-context@@s#\[\[ "\$SRC_COMMITS" -ge "\$threshold" \]\] || return 0#:#@@the summary is reported whatever the threshold
 session-start-vault-context@@f2i@@tools/hook-templates/session-start-vault-context@@s#ctx="\$VAULT_ROOT/\${rel_dir}context.md"#ctx="$VAULT_ROOT/context.md"#@@context.md is looked for at the vault root, not beside the repo doc
 session-start-vault-context@@f2j@@tools/hook-templates/session-start-vault-context@@s#\${SRC_SHA:0:7}#\${SRC_SHA:0:3}#@@the hash in the line is cut short
+session-start-vault-context@@sz1@@tools/hook-templates/session-start-vault-context@@s/^DOC_MAX_BYTES=15360/DOC_MAX_BYTES=153600/@@--sizes never reports an oversized repo doc
+session-start-vault-context@@sz2@@tools/hook-templates/session-start-vault-context@@s/^SUMMARY_MAX_BYTES=4096/SUMMARY_MAX_BYTES=4095/@@a summary exactly at its limit is reported
+session-start-vault-context@@sz3@@tools/hook-templates/session-start-vault-context@@s/"\$CHAR_LENGTH" -gt \$ITEM_MAX_CHARS/"$CHAR_LENGTH" -ge $ITEM_MAX_CHARS/@@an open line exactly at its limit is counted as long
+session-start-vault-context@@sz4@@tools/hook-templates/session-start-vault-context@@s/is_own_page "\$page" || continue/true/@@--sizes reports every note beside the repo doc, not only generated pages
+session-start-vault-context@@sz6@@tools/hook-templates/session-start-vault-context@@s/\[\[ "\$(fm_repo "\$1")" = "\$REPO_NAME" \]\]/true/@@another repo's page in a shared folder is reported
+session-start-vault-context@@sz7@@tools/hook-templates/session-start-vault-context@@/^sizes_lines()/,/^}/s/\[\[ "\$line" =~ \$OPEN_ITEM_RE \]\] || continue$/true/@@any long line under Open is counted, item or not
+session-start-vault-context@@sz8@@tools/hook-templates/session-start-vault-context@@s/\[\[ "\$HAS_AUTHOR" = 1 \&\& -z "\$AUTHOR_SLUG" \]\] \&\& return 0/true/@@with no author name a stray open-items file is read as yours
+session-start-vault-context@@sz9@@tools/hook-templates/session-start-vault-context@@s/ \&\& "\$page" != "\$INDEX_FILE"//@@a tagged repo doc is reported twice
 vault-lib@@vl1@@tools/hook-templates/vault-lib@@s/\${ref:-main}/${ref:-master}/@@a vault with no origin/HEAD falls back to master instead of main
 vault-lib@@vl2@@tools/hook-templates/vault-lib@@s/ref="\${ref#origin\/}"/:/@@the default branch is reported as origin/trunk, not trunk
 vault-lib@@vl3@@tools/hook-templates/vault-lib@@s/--format='%h'/--format='%h %s'/@@commit subjects are listed with the unpushed hashes
