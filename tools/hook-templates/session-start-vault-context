@@ -99,6 +99,10 @@ set -u
 # `--context-behind` is the same check on the repo summary (`context.md`, beside the repo doc): it
 # speaks only once the summary is `contextBehindCommits` (default 10) commits behind the code.
 #
+# `--sizes` says which of this repo's vault files have outgrown their limits: the repo doc and its
+# generated pages, the summary, and long lines in your open-items file. The commands cannot count
+# bytes reliably, so they ask here. Nothing is printed when everything is within bounds.
+#
 # `--remind` is for a Stop hook: it reads the event from stdin itself, and prints a JSON systemMessage
 # saying the repo is behind its newest note, at most once per session per hour. Off unless
 # `unloggedReminderCommits` is set in vault-config.md.
@@ -106,11 +110,13 @@ BEHIND_ONLY=0
 DOC_ONLY=0
 CONTEXT_ONLY=0
 REMIND_ONLY=0
+SIZES_ONLY=0
 case "${1:-}" in
   --behind) BEHIND_ONLY=1 ;;
   --doc-behind) BEHIND_ONLY=1; DOC_ONLY=1 ;;
   --context-behind) BEHIND_ONLY=1; CONTEXT_ONLY=1 ;;
   --remind) BEHIND_ONLY=1; REMIND_ONLY=1 ;;
+  --sizes) BEHIND_ONLY=1; SIZES_ONLY=1 ;;
   *) ;;
 esac
 
@@ -893,6 +899,67 @@ context_behind_line() {
   return 0
 }
 
+# The size limits, in bytes for files and characters for an open-item line. An open line is cut at
+# the same length when it is listed, so anything past it is stored and never read at session start.
+DOC_MAX_BYTES=15360
+SUMMARY_MAX_BYTES=4096
+ITEM_MAX_CHARS=300
+
+# One line for `$1` (vault-relative) when it is bigger than `$2` bytes.
+size_line() {
+  local rel="$1" max="$2" bytes
+  [[ -f "$VAULT_ROOT/$rel" ]] || return 0
+  bytes="$(wc -c < "$VAULT_ROOT/$rel" | tr -d ' ')"
+  [[ "$bytes" -gt "$max" ]] && echo "Size: $rel is $bytes bytes, over the $max limit."
+  return 0
+}
+
+# The length of `$1` in characters whatever the locale: its bytes less the UTF-8 continuation bytes.
+# A plain ${#1} counts bytes under LC_ALL=C, which would report an accented line that is within bounds.
+char_length() {
+  local LC_ALL=C
+  local text="$1"
+  text="${text//[$'\x80'-$'\xbf']/}"
+  CHAR_LENGTH=${#text}
+  return 0
+}
+
+# True if the note at `$1` is a generated page of this repo: the whole tag repo-page, and this repo in
+# its frontmatter, so a folder shared by several repos' docs reports only this one's pages.
+is_own_page() {
+  local tags
+  tags="$(note_tags "$1")"
+  [[ "$tags" =~ (^|[^A-Za-z0-9_/-])repo-page($|[^A-Za-z0-9_/-]) ]] || return 1
+  [[ "$(fm_repo "$1")" = "$REPO_NAME" ]]
+}
+
+# The repo doc, its summary, the pages /vault-populate generated beside it (tagged repo-page, so
+# other notes kept in the folder are left alone), and long lines in your own open-items file.
+sizes_lines() {
+  local rel_dir="" page file line long=0
+  [[ "$INDEX_REL" == */* ]] && rel_dir="${INDEX_REL%/*}/"
+  size_line "$INDEX_REL" "$DOC_MAX_BYTES"
+  size_line "${rel_dir}context.md" "$SUMMARY_MAX_BYTES"
+  if [[ -n "$rel_dir" ]]; then
+    for page in "$VAULT_ROOT/$rel_dir"*.md; do
+      [[ -f "$page" && "$page" != "$INDEX_FILE" ]] || continue
+      is_own_page "$page" || continue
+      size_line "${page#"$VAULT_ROOT/"}" "$DOC_MAX_BYTES"
+    done
+  fi
+  [[ "$HAS_AUTHOR" = 1 && -z "$AUTHOR_SLUG" ]] && return 0
+  file="$(open_items_file_for "$AUTHOR_SLUG")"
+  [[ -f "$file" ]] || return 0
+  while IFS= read -r line; do
+    [[ "$line" =~ $OPEN_ITEM_RE ]] || continue
+    char_length "$line"
+    [[ "$CHAR_LENGTH" -gt $ITEM_MAX_CHARS ]] && long=$((long + 1))
+  done < <(extract_section "$file" "## Open")
+  [[ "$long" -eq 1 ]] && echo "Size: 1 open line in your open-items file is over $ITEM_MAX_CHARS characters."
+  [[ "$long" -gt 1 ]] && echo "Size: $long open lines in your open-items file are over $ITEM_MAX_CHARS characters."
+  return 0
+}
+
 print_open_items() {
   local items total age stale owner text flag
   items="$(sorted_open_items)"
@@ -959,6 +1026,7 @@ if [[ "$BEHIND_ONLY" = 1 ]]; then
   if [[ "$REMIND_ONLY" = 1 ]]; then remind_line
   elif [[ "$DOC_ONLY" = 1 ]]; then doc_behind_line
   elif [[ "$CONTEXT_ONLY" = 1 ]]; then context_behind_line
+  elif [[ "$SIZES_ONLY" = 1 ]]; then sizes_lines
   else behind_line; fi
   exit 0
 fi

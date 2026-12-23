@@ -18,7 +18,7 @@ Daily notes are history. `repos/` and `runbooks/` are the current state. If it w
 - Path: `daily-notes/<author>/YYYY-MM-DD-<repo>-<topic>.md`, one note per repo worked in, with `repo: <repo>` in the frontmatter and the repo as a tag.
 - `<author>` is `git config user.name`, lowercased, spaces turned into hyphens. Always the full name, never a forename alone, or two people's notes can merge.
 - Coming back to the same repo the same day: append a `## Update (later same session)` section to your existing note. Do not start a new one.
-- Open items are `- [ ]` lines in your own `open-items-<repo>.md`, beside your daily notes, with `opened YYYY-MM-DD`. Done is `[x]` and dropped is `[-]`, and those move to its `## Closed` section. A note starts with a `## Handoff` and ends with `## Opened and Closed`, and nothing is carried forward. Never edit another person's open-items file.
+- Open items are `- [ ]` lines in your own `open-items-<repo>.md`, beside your daily notes, with `opened YYYY-MM-DD`, each at most 300 characters (longer detail goes in the daily note the line links to). Done is `[x]` and dropped is `[-]`, and those move to its `## Closed` section. A note starts with a `## Handoff` and ends with `## Opened and Closed`, and nothing is carried forward. Never edit another person's open-items file.
 - Link with `[[repos/x/y]]`. Daily notes link out to durable docs. Durable docs do not link back to daily notes.
 
 ## Rules

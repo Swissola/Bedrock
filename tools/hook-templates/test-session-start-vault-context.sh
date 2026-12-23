@@ -2488,6 +2488,7 @@ test_context_mode_full_loads_the_contents_and_a_bad_value_falls_back_to_the_poin
 # replaces its context section; a vault without `vaultFormat: 2` is told to convert.
 
 OPEN_ITEMS_FILE=open-items-widget.md
+OPEN_HEADING='## Open'
 OLD_LAYOUT_TEXT="Vault uses the old layout"
 
 test_with_only_an_open_items_file_there_are_no_notes() {
@@ -2602,6 +2603,162 @@ test_a_vault_without_the_marker_gets_the_old_layout_line_and_nothing_else
 test_a_conflict_copy_or_merge_markers_stop_that_authors_items_being_listed
 test_repo_name_case_keep_finds_a_mixed_case_open_items_file
 test_a_flat_vault_reads_open_items_from_the_flat_folder
+
+# --- `--sizes`: vault files that have grown past their size limits
+
+run_sizes() {
+  local repo="$1" vault="$2"
+  ( cd "$repo" && VAULT_ROOT="$vault" bash "$HOOK_SCRIPT" --sizes 2>&1 < /dev/null )
+  return 0
+}
+
+# A file of exactly $2 bytes, with a frontmatter tag list $3 when given.
+file_of_bytes() {
+  local path="$1" bytes="$2" tags="${3:-}" repo_name="${4:-}" head=""
+  [[ -n "$tags" ]] && head="$(printf -- '---\nrepo: %s\ntags: %s\n---' "$repo_name" "$tags")
+"
+  mkdir -p "$(dirname "$path")"
+  { printf '%s' "$head"; head -c $((bytes - ${#head})) /dev/zero | tr '\0' a; } > "$path"
+  return 0
+}
+
+# An open line of exactly $1 characters.
+open_line_of() {
+  local n="$1" start="- [ ] (opened 2026-10-05) "
+  printf '%s%s\n' "$start" "$(head -c $((n - ${#start})) /dev/zero | tr '\0' x)"
+  return 0
+}
+
+test_sizes_is_silent_at_the_limits() {
+  local repo vault
+  repo=$(fx_repo widget); vault=$(fx_vault)
+  file_of_bytes "$vault/repos/widget/index.md" 15360
+  file_of_bytes "$vault/repos/widget/context.md" 4096
+  mkdir -p "$vault/daily-notes/alice"
+  { echo "$OPEN_HEADING"; open_line_of 300; echo '## Closed'; open_line_of 400; } > "$vault/daily-notes/alice/$OPEN_ITEMS_FILE"
+  assert_eq "everything at its limit, and a long line outside ## Open: nothing" "" "$(run_sizes "$repo" "$vault")"
+  return 0
+}
+
+test_sizes_names_each_file_over_its_limit() {
+  local repo vault out
+  repo=$(fx_repo widget); vault=$(fx_vault)
+  file_of_bytes "$vault/repos/widget/index.md" 15361
+  file_of_bytes "$vault/repos/widget/context.md" 4097
+  out=$(run_sizes "$repo" "$vault")
+  assert_contains "the repo doc, with its size and limit" "Size: repos/widget/index.md is 15361 bytes, over the 15360 limit." "$out"
+  assert_contains "the summary, with its size and limit" "Size: repos/widget/context.md is 4097 bytes, over the 4096 limit." "$out"
+  return 0
+}
+
+test_sizes_checks_generated_pages_and_no_other_neighbour() {
+  local repo vault out
+  repo=$(fx_repo widget); vault=$(fx_vault)
+  file_of_bytes "$vault/repos/widget/api.md" 15361 "[repo-page, widget]" widget
+  file_of_bytes "$vault/repos/widget/lookalike.md" 40000 "[not-repo-page-x]" widget
+  file_of_bytes "$vault/repos/widget/elsewhere.md" 40000 "[repo-page]" gadget
+  file_of_bytes "$vault/repos/widget/glossary.md" 40000 "[reference]"
+  file_of_bytes "$vault/repos/widget/notes.md" 40000
+  out=$(run_sizes "$repo" "$vault")
+  assert_contains "a generated page over the limit" "Size: repos/widget/api.md is 15361 bytes" "$out"
+  assert_not_contains "a neighbour with other tags is left alone" "glossary.md" "$out"
+  assert_not_contains "a neighbour with no tags is left alone" "notes.md" "$out"
+  assert_not_contains "a tag that only contains repo-page is not one" "lookalike.md" "$out"
+  assert_not_contains "another repo's page in the same folder is not reported" "elsewhere.md" "$out"
+  return 0
+}
+
+test_sizes_counts_only_your_own_long_open_lines() {
+  local repo vault out
+  repo=$(fx_repo widget); vault=$(fx_vault)
+  mkdir -p "$vault/daily-notes/alice" "$vault/daily-notes/dave"
+  { echo "$OPEN_HEADING"; open_line_of 301; open_line_of 900; open_line_of 80; } > "$vault/daily-notes/alice/$OPEN_ITEMS_FILE"
+  { echo "$OPEN_HEADING"; open_line_of 900; } > "$vault/daily-notes/dave/$OPEN_ITEMS_FILE"
+  out=$(run_sizes "$repo" "$vault")
+  assert_eq "two of yours, not dave's" "Size: 2 open lines in your open-items file are over 300 characters." "$out"
+  { echo "$OPEN_HEADING"; open_line_of 301; } > "$vault/daily-notes/alice/$OPEN_ITEMS_FILE"
+  assert_eq "one is singular" "Size: 1 open line in your open-items file is over 300 characters." "$(run_sizes "$repo" "$vault")"
+  return 0
+}
+
+test_sizes_reads_a_flat_vault_and_needs_no_repo_doc() {
+  local repo vault out
+  repo=$(fx_repo widget); vault=$(fx_vault)
+  rm "$vault/repos/widget/index.md"
+  printf -- '---\ndailyNotesPath: Inbox/daily-notes\nreposPath: Projects/{repo}/index.md\n---\n' > "$vault/vault-config.md"
+  mkdir -p "$vault/Inbox/daily-notes"
+  { echo "$OPEN_HEADING"; open_line_of 301; } > "$vault/Inbox/daily-notes/$OPEN_ITEMS_FILE"
+  out=$(run_sizes "$repo" "$vault")
+  assert_eq "the flat folder's file, with no repo doc" "Size: 1 open line in your open-items file is over 300 characters." "$out"
+  return 0
+}
+
+# `$2` copies of a two-byte character.
+accented() {
+  local count="$1" i out=""
+  for ((i = 0; i < count; i++)); do out="$out$(printf '\303\251')"; done
+  printf '%s' "$out"
+  return 0
+}
+
+test_sizes_counts_characters_in_a_line_whatever_the_locale() {
+  local repo vault loc
+  repo=$(fx_repo widget); vault=$(fx_vault)
+  mkdir -p "$vault/daily-notes/alice"
+  for loc in C C.UTF-8; do
+    { echo "$OPEN_HEADING"; printf -- '- [ ] %s\n' "$(accented 294)"; } > "$vault/daily-notes/alice/$OPEN_ITEMS_FILE"
+    assert_eq "$loc: 300 accented characters are within the limit" "" "$(LC_ALL=$loc run_sizes "$repo" "$vault")"
+    { echo "$OPEN_HEADING"; printf -- '- [ ] %s\n' "$(accented 295)"; } > "$vault/daily-notes/alice/$OPEN_ITEMS_FILE"
+    assert_contains "$loc: 301 accented characters are over it" "1 open line" "$(LC_ALL=$loc run_sizes "$repo" "$vault")"
+  done
+  return 0
+}
+
+test_sizes_measures_a_file_in_bytes() {
+  local repo vault
+  repo=$(fx_repo widget); vault=$(fx_vault)
+  accented 2049 > "$vault/repos/widget/context.md"
+  assert_contains "2049 two-byte characters are 4098 bytes" "context.md is 4098 bytes" "$(LC_ALL=C.UTF-8 run_sizes "$repo" "$vault")"
+  return 0
+}
+
+test_sizes_counts_only_item_lines() {
+  local repo vault
+  repo=$(fx_repo widget); vault=$(fx_vault)
+  mkdir -p "$vault/daily-notes/alice"
+  { echo "$OPEN_HEADING"; printf 'prose %s\n' "$(head -c 400 /dev/zero | tr '\0' x)"; } > "$vault/daily-notes/alice/$OPEN_ITEMS_FILE"
+  assert_eq "a long line that is not an item is not counted" "" "$(run_sizes "$repo" "$vault")"
+  return 0
+}
+
+test_sizes_with_no_author_name_reads_no_open_items() {
+  local repo vault
+  repo=$(fx_repo widget); vault=$(fx_vault)
+  git -C "$repo" config --unset user.name
+  mkdir -p "$vault/daily-notes"
+  { echo "$OPEN_HEADING"; open_line_of 301; } > "$vault/daily-notes/$OPEN_ITEMS_FILE"
+  assert_eq "no name: a file in the unfilled author folder is nobody's" "" "$(run_sizes "$repo" "$vault")"
+  return 0
+}
+
+test_sizes_reports_a_tagged_repo_doc_once() {
+  local repo vault
+  repo=$(fx_repo widget); vault=$(fx_vault)
+  file_of_bytes "$vault/repos/widget/index.md" 15361 "[repo-page]" widget
+  assert_eq "one line for the doc, though it carries the page tag" "Size: repos/widget/index.md is 15361 bytes, over the 15360 limit." "$(run_sizes "$repo" "$vault")"
+  return 0
+}
+
+test_sizes_counts_characters_in_a_line_whatever_the_locale
+test_sizes_measures_a_file_in_bytes
+test_sizes_counts_only_item_lines
+test_sizes_with_no_author_name_reads_no_open_items
+test_sizes_reports_a_tagged_repo_doc_once
+test_sizes_is_silent_at_the_limits
+test_sizes_names_each_file_over_its_limit
+test_sizes_checks_generated_pages_and_no_other_neighbour
+test_sizes_counts_only_your_own_long_open_lines
+test_sizes_reads_a_flat_vault_and_needs_no_repo_doc
 
 echo "--- $PASS passed, $FAIL failed ---"
 [[ "$FAIL" -eq 0 ]]

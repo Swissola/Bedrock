@@ -187,7 +187,7 @@ test_the_example_wiki_config_is_valid_json_with_the_keys_the_script_reads() {
 # The vault commands moved to version 4 with per-repo notes (see the design in docs/superpowers/specs).
 test_vault_command_templates_carry_the_expected_versions() {
   local pair n want v
-  for pair in vault-log:11 vault-context:7 vault-populate:5; do
+  for pair in vault-log:12 vault-context:8 vault-populate:5; do
     n="${pair%%:*}"; want="${pair##*:}"
     v="$(grep -o 'bedrock-template: [a-z-]*, version [0-9]*' "$TOOLS_DIR/command-templates/$n.md" | head -n1 | sed -E 's/.*version //')"
     assert_eq "$n.md is at version $want" "$want" "$v"
@@ -203,7 +203,7 @@ test_vault_commands_pre_approve_exactly_the_hook_command_they_run() {
   local pair name flag f cmd body_cmd shell n
   # Each pair is a command and the hook flag it runs. The template holds $HOME literally, for the
   # shell to expand when the command runs, so it is escaped here to stay literal.
-  for pair in vault-context:--behind vault-context:--context-behind vault-log:--behind vault-log:--doc-behind; do
+  for pair in vault-context:--behind vault-context:--context-behind vault-log:--behind vault-log:--doc-behind vault-log:--sizes; do
     name="${pair%%:*}"; flag="${pair##*:}"
     f="$TOOLS_DIR/command-templates/$name.md"
     cmd="bash \"\$HOME/.claude/hook-templates/session-start-vault-context.sh\" $flag"
@@ -247,6 +247,26 @@ test_the_vault_claude_md_describes_format_2() {
   assert_eq "CLAUDE.md names the Handoff section" "yes" "$(grep -qF '## Handoff' "$f" && echo yes || echo no)"
   assert_eq "CLAUDE.md no longer sends open items to Open Questions / Next Steps" "0" "$(grep -c 'Open Questions / Next Steps' "$f")"
   assert_eq "CLAUDE.md no longer has a carried-forward marker" "0" "$(grep -cF '[>]' "$f")"
+  return 0
+}
+
+# The hook counts long open lines at one length and /vault-log writes to one: they must agree.
+test_the_open_item_limit_is_the_same_in_the_hook_and_the_templates() {
+  local hook="$TOOLS_DIR/hook-templates/session-start-vault-context" f="$TOOLS_DIR/command-templates/vault-log.md" max
+  max="$(sed -n 's/^ITEM_MAX_CHARS=\([0-9]*\).*/\1/p' "$hook")"
+  assert_eq "the hook sets an open-item limit" "yes" "$([[ -n "$max" ]] && echo yes || echo no)"
+  assert_eq "/vault-log writes open lines to that limit" "yes" "$(grep -qF "at most $max characters" "$f" && echo yes || echo no)"
+  assert_eq "/vault-log runs each hook check as its own call, so its grant applies" "yes" "$(grep -qF 'each as its own call, exactly as written' "$f" && echo yes || echo no)"
+  assert_eq "/vault-log keeps longer detail in the note" "yes" "$(grep -qF '## Open Item Detail' "$f" && echo yes || echo no)"
+  assert_eq "/vault-log keeps older detail reachable when it replaces a link" "yes" "$(grep -qF 'starts with that link' "$f" && echo yes || echo no)"
+  assert_eq "/vault-log inserts the closed line before removing the open one" "yes" "$(grep -qF 'insert it there first' "$f" && echo yes || echo no)"
+  assert_eq "/vault-log never patches every match" "yes" "$(grep -qF 'never `replaceAll`' "$f" && echo yes || echo no)"
+  assert_eq "/vault-log stops on a text found more than once" "yes" "$(grep -qF 'found more than once' "$f" && echo yes || echo no)"
+  assert_eq "/vault-log says what a stopped run did and did not apply" "yes" "$(grep -qF 'which changes were applied' "$f" && echo yes || echo no)"
+  assert_eq "/vault-log keeps secrets out of the copied line" "yes" "$(grep -qF 'apart from any secret' "$f" && echo yes || echo no)"
+  assert_eq "/vault-log drops the checkbox from the copied line" "yes" "$(grep -qF 'without its `- [ ]` box' "$f" && echo yes || echo no)"
+  assert_eq "/vault-log reports the size check after it has written" "yes" "$(grep -qF 'After writing, run' "$f" && echo yes || echo no)"
+  assert_eq "/vault-log copies the full text before shortening" "yes" "$(grep -qF 'before shortening' "$f" && echo yes || echo no)"
   return 0
 }
 
@@ -434,6 +454,7 @@ test_the_bot_review_workflow_stays_locked_down() {
 test_every_command_template_carries_a_version_stamp
 test_vault_commands_pre_approve_exactly_the_hook_command_they_run
 test_vault_command_templates_carry_the_expected_versions
+test_the_open_item_limit_is_the_same_in_the_hook_and_the_templates
 test_vault_command_templates_stay_under_their_line_ceilings
 test_vault_log_note_template_starts_with_the_handoff
 test_vault_populate_documents_context_only_and_the_documented_repo_exception

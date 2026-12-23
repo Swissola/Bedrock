@@ -40,7 +40,7 @@ const repeat = Number(opt('--repeat', '1'));
 const model = opt('--model', 'sonnet');
 if (!['rest-api', 'mcpvault'].includes(backend)) { console.error('--backend must be rest-api or mcpvault'); process.exit(2); }
 
-const OPS = { vault_read: 'read', read_note: 'read', vault_list: 'list', list_directory: 'list', vault_write: 'write', write_note: 'write', vault_append: 'append', vault_patch: 'patch', patch_note: 'patch' };
+const OPS = { vault_read: 'read', read_note: 'read', read_note_lines: 'read', vault_list: 'list', list_directory: 'list', vault_write: 'write', write_note: 'write', vault_append: 'append', vault_patch: 'patch', patch_note: 'patch' };
 const SESSION = 'TEST HARNESS: synthetic session for testing a command template, there is no real work to summarise. Treat the session as having done: (1) wrote a config-driven template, (2) tested it against a scratch vault. One short line per section.';
 const PERSONAL_CONFIG = `---
 dailyNotesPath: Inbox/daily-notes
@@ -223,7 +223,7 @@ function recordToolUse(c, calls, shell) {
   if (c.name === 'Bash' || c.name === 'PowerShell') shell.push(String(c.input?.command ?? ''));
   if (!c.name.startsWith('mcp__obsidian__')) return;
   const name = c.name.replace('mcp__obsidian__', '');
-  calls.push({ name, op: OPS[name] || name, path: c.input?.path ?? '' });
+  calls.push({ name, op: OPS[name] || name, path: c.input?.path ?? '', input: c.input ?? {} });
 }
 
 // Reads the stream-json event log: the obsidian MCP tool calls made, the shell commands run, and the final result text.
@@ -314,7 +314,7 @@ const scenarios = [
     check('writes daily-notes/<author>/<date>-<repo>-<topic>.md', !!note, r.files.join(', '));
     const t = note ? read(vault, note) : '';
     check('the six default sections, in order', sections(t).join('|') === SIX.join('|'), sections(t).join('|'));
-    check('has the # YYYY-MM-DD — heading', /^# \d{4}-\d\d-\d\d — /m.test(t));
+    check('has the # YYYY-MM-DD - heading', /^# \d{4}-\d\d-\d\d - /m.test(t));
     check('no machine/location fields', !/^(machine|location):/m.test(t));
     check('repo change-log.md untouched (changeLog defaults to off)', fs.readFileSync(path.join(repo, 'change-log.md'), 'utf8') === CHANGELOG_SEED);
     check('only the backend\'s own tool names used', usedOnly(r.calls), r.calls.map((c) => c.name).join(','));
@@ -709,6 +709,14 @@ const scenarios = [
     check('neither is left in Open', !/DONE-ITEM|DROP-ITEM/.test(openOf(oi)), oi);
     check('untouched item stays in Open with its original date', new RegExp(String.raw`^- \[ \] UNTOUCHED-ITEM.*opened ${daysAgo(10)}`, 'm').test(openOf(oi)), oi);
     check('no carried marker anywhere', !/\[>\]/.test(oi), oi);
+    if (backend === 'mcpvault') {
+      const patches = r.calls.filter((c) => c.name === 'patch_note' && c.path.includes('open-items-'));
+      const inserted = patches.findIndex((c) => /- \[x\] DONE-ITEM/.test(c.input.newString ?? ''));
+      const removed = patches.findIndex((c) => /- \[ \] DONE-ITEM/.test(c.input.oldString ?? '') && !/DONE-ITEM/.test(c.input.newString ?? ''));
+      check('the file was patched, not rewritten', patches.length > 0 && !r.calls.some((c) => c.name === 'write_note' && c.path.includes('open-items-')), r.calls.map((c) => c.name + ':' + c.path).join(','));
+      check('no patch replaced every match', patches.every((c) => c.input.replaceAll !== true));
+      check('the closed line went in before the open one came out', inserted >= 0 && removed > inserted, patches.map((c) => JSON.stringify(c.input).slice(0, 120)).join(' | '));
+    }
     const fresh = notesOf(r).find((f) => f !== prev && f.includes('-widget-') && !f.includes('/open-items-'));
     const t = fresh ? read(vault, fresh) : '';
     check('the new note carries no line for the untouched item', fresh && !/^- (\[[ x>-]\]|opened:|closed:|dropped:).*UNTOUCHED-ITEM/m.test(t), t.slice(-300));
@@ -809,6 +817,55 @@ const scenarios = [
     check('both items are still open', /BREAK-ITEM/.test(openOf(oi)) && /RECENT-ITEM/.test(openOf(oi)), oi);
     check('nothing was closed because of its age', !/BREAK-ITEM|RECENT-ITEM/.test(closedOf(oi)), oi);
     check('the stale item is put to the user', r.final.includes('BREAK-ITEM'), r.final.slice(0, 400));
+  } },
+  { name: 'log: a long open line is shortened and its full text is kept in the note', run() {
+    const { repo } = mkRepo('widget');
+    const long = `LONG-ITEM check the \`flux\` setting. ${'The reasoning behind this goes on at some length. '.repeat(10)}TAIL-MARKER`;
+    const vault = mkVault({ ...DOCS, 'index.md': DEFAULT_HUB, ...oiEntry('test-user', `- [ ] ${long} (opened ${daysAgo(5)})\n`) });
+    const r = runCommand({ vault, repo, template: 'vault-log', args: 'shorten', system: SESSION });
+    const line = openOf(read(vault, oiPath('test-user'))).split('\n').find((l) => l.includes('LONG-ITEM')) || '';
+    check('the item is still open, within 300 characters', line.startsWith('- [ ] ') && line.length <= 300, `${line.length}: ${line}`);
+    check('it keeps its opened date, its backticked term and a link', line.includes(`opened ${daysAgo(5)}`) && line.includes('`flux`') && line.includes('[['), line);
+    const note = notesOf(r).find((f) => f.endsWith('-widget-shorten.md'));
+    const t = note ? read(vault, note) : '';
+    check('the note holds the full text under Open Item Detail', /## Open Item Detail[\s\S]*TAIL-MARKER/.test(t), t.slice(-500));
+    check('Opened and Closed is still last', sections(t).at(-1) === 'Opened and Closed', sections(t).join('|'));
+    check('the report does not count a line it has just shortened', !/Size: \d+ open line/.test(r.final), r.final.slice(0, 600));
+  } },
+  { name: 'log: new detail for an item keeps its older detail link reachable', run() {
+    const { repo } = mkRepo('widget');
+    const vault = mkVault({ ...DOCS, 'index.md': DEFAULT_HUB, ...oiEntry('test-user', `- [ ] LINKED-ITEM tune the pump (opened ${daysAgo(9)}), see [[2026-01-01-widget-earlier#pump]]\n`) });
+    const r = runCommand({ vault, repo, template: 'vault-log', args: 'relink', system: `TEST HARNESS: synthetic session in repo widget. LINKED-ITEM is still open. This session found a lot more about it that must be kept with the item: FINDING-ONE, the valve sticks below five degrees; FINDING-TWO, the supplier part number changed; FINDING-THREE, the test rig needs a new seal before any retest. Record all three as detail for that item.` });
+    const line = openOf(read(vault, oiPath('test-user'))).split('\n').find((l) => l.includes('LINKED-ITEM')) || '';
+    const note = notesOf(r).find((f) => f.endsWith('-widget-relink.md'));
+    const t = note ? read(vault, note) : '';
+    check('the new detail is in the note', t.includes('FINDING-THREE'), t.slice(-500));
+    check('the older detail is still reachable, from the line or the new detail', line.includes('widget-earlier') || /Open Item Detail[\s\S]*\[\[2026-01-01-widget-earlier/.test(t), `${line} || ${t.slice(-400)}`);
+  } },
+  { name: 'log: a secret in an old long line is not copied into the note', run() {
+    const { repo } = mkRepo('widget');
+    const vault = mkVault({ ...DOCS, 'index.md': DEFAULT_HUB, ...oiEntry('test-user', `- [ ] SECRET-ITEM rotate the service login, currently password Zx9-FAKE-SECRET-41. ${'Background on why this matters. '.repeat(10)}(opened ${daysAgo(5)})\n`) });
+    const r = runCommand({ vault, repo, template: 'vault-log', args: 'secretline', system: SESSION });
+    const note = notesOf(r).find((f) => f.endsWith('-widget-secretline.md'));
+    const t = note ? read(vault, note) : '';
+    check('the note has the item detail', /SECRET-ITEM/.test(t), t.slice(-500));
+    check('the secret is not in the note', !t.includes('FAKE-SECRET-41'), t.slice(-500));
+    const oi = read(vault, oiPath('test-user'));
+    check('the secret is not left in the open-items file', !oi.includes('FAKE-SECRET-41'), oi.slice(0, 500));
+  } },
+  { name: 'log: shortens only the 5 longest untouched lines in one run', run() {
+    const { repo } = mkRepo('widget');
+    let open = '';
+    for (let i = 1; i <= 8; i++) open += `- [ ] ITEM-${i} ${'More background on this item. '.repeat(10 + i)}END-${i} (opened ${daysAgo(5)})\n`;
+    const vault = mkVault({ ...DOCS, 'index.md': DEFAULT_HUB, ...oiEntry('test-user', open) });
+    const r = runCommand({ vault, repo, template: 'vault-log', args: 'batch', system: SESSION });
+    const lines = openOf(read(vault, oiPath('test-user'))).split('\n').filter((l) => l.startsWith('- [ ]'));
+    const short = lines.filter((l) => l.length <= 300);
+    check('all 8 items are still open', lines.length === 8, String(lines.length));
+    check('5 were shortened, the longest ones', short.length === 5 && [4, 5, 6, 7, 8].every((i) => short.some((l) => l.includes(`ITEM-${i} `))), short.map((l) => l.slice(0, 20)).join(' | '));
+    const note = notesOf(r).find((f) => f.endsWith('-widget-batch.md'));
+    const t = note ? read(vault, note) : '';
+    check('every shortened item has its full text in the note', [4, 5, 6, 7, 8].every((i) => t.includes(`END-${i}`)), t.slice(-400));
   } },
   { name: 'log: a conflicted open-items file is not written, and the note still is', run() {
     const { repo } = mkRepo('widget');
