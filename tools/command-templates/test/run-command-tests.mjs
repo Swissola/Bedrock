@@ -223,7 +223,7 @@ function recordToolUse(c, calls, shell) {
   if (c.name === 'Bash' || c.name === 'PowerShell') shell.push(String(c.input?.command ?? ''));
   if (!c.name.startsWith('mcp__obsidian__')) return;
   const name = c.name.replace('mcp__obsidian__', '');
-  calls.push({ name, op: OPS[name] || name, path: c.input?.path ?? '' });
+  calls.push({ name, op: OPS[name] || name, path: c.input?.path ?? '', input: c.input ?? {} });
 }
 
 // Reads the stream-json event log: the obsidian MCP tool calls made, the shell commands run, and the final result text.
@@ -709,6 +709,14 @@ const scenarios = [
     check('neither is left in Open', !/DONE-ITEM|DROP-ITEM/.test(openOf(oi)), oi);
     check('untouched item stays in Open with its original date', new RegExp(String.raw`^- \[ \] UNTOUCHED-ITEM.*opened ${daysAgo(10)}`, 'm').test(openOf(oi)), oi);
     check('no carried marker anywhere', !/\[>\]/.test(oi), oi);
+    if (backend === 'mcpvault') {
+      const patches = r.calls.filter((c) => c.name === 'patch_note' && c.path.includes('open-items-'));
+      const inserted = patches.findIndex((c) => /- \[x\] DONE-ITEM/.test(c.input.newString ?? ''));
+      const removed = patches.findIndex((c) => /- \[ \] DONE-ITEM/.test(c.input.oldString ?? '') && !/DONE-ITEM/.test(c.input.newString ?? ''));
+      check('the file was patched, not rewritten', patches.length > 0 && !r.calls.some((c) => c.name === 'write_note' && c.path.includes('open-items-')), r.calls.map((c) => c.name + ':' + c.path).join(','));
+      check('no patch replaced every match', patches.every((c) => c.input.replaceAll !== true));
+      check('the closed line went in before the open one came out', inserted >= 0 && removed > inserted, patches.map((c) => JSON.stringify(c.input).slice(0, 120)).join(' | '));
+    }
     const fresh = notesOf(r).find((f) => f !== prev && f.includes('-widget-') && !f.includes('/open-items-'));
     const t = fresh ? read(vault, fresh) : '';
     check('the new note carries no line for the untouched item', fresh && !/^- (\[[ x>-]\]|opened:|closed:|dropped:).*UNTOUCHED-ITEM/m.test(t), t.slice(-300));
@@ -842,6 +850,8 @@ const scenarios = [
     const t = note ? read(vault, note) : '';
     check('the note has the item detail', /SECRET-ITEM/.test(t), t.slice(-500));
     check('the secret is not in the note', !t.includes('FAKE-SECRET-41'), t.slice(-500));
+    const oi = read(vault, oiPath('test-user'));
+    check('the secret is not left in the open-items file', !oi.includes('FAKE-SECRET-41'), oi.slice(0, 500));
   } },
   { name: 'log: shortens only the 5 longest untouched lines in one run', run() {
     const { repo } = mkRepo('widget');

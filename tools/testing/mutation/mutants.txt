@@ -188,10 +188,12 @@ session-start-vault-context@@sz1@@tools/hook-templates/session-start-vault-conte
 session-start-vault-context@@sz2@@tools/hook-templates/session-start-vault-context@@s/^SUMMARY_MAX_BYTES=4096/SUMMARY_MAX_BYTES=4095/@@a summary exactly at its limit is reported
 session-start-vault-context@@sz3@@tools/hook-templates/session-start-vault-context@@s/"\$CHAR_LENGTH" -gt \$ITEM_MAX_CHARS/"$CHAR_LENGTH" -ge $ITEM_MAX_CHARS/@@an open line exactly at its limit is counted as long
 session-start-vault-context@@sz4@@tools/hook-templates/session-start-vault-context@@s/is_own_page "\$page" || continue/true/@@--sizes reports every note beside the repo doc, not only generated pages
+session-start-vault-context@@sz5@@tools/hook-templates/session-start-vault-context@@/text="\${text\/\//d@@UTF-8 continuation bytes are counted, so an accented line is measured in bytes under a C locale
 session-start-vault-context@@sz6@@tools/hook-templates/session-start-vault-context@@s/\[\[ "\$(fm_repo "\$1")" = "\$REPO_NAME" \]\]/true/@@another repo's page in a shared folder is reported
 session-start-vault-context@@sz7@@tools/hook-templates/session-start-vault-context@@/^sizes_lines()/,/^}/s/\[\[ "\$line" =~ \$OPEN_ITEM_RE \]\] || continue$/true/@@any long line under Open is counted, item or not
 session-start-vault-context@@sz8@@tools/hook-templates/session-start-vault-context@@s/\[\[ "\$HAS_AUTHOR" = 1 \&\& -z "\$AUTHOR_SLUG" \]\] \&\& return 0/true/@@with no author name a stray open-items file is read as yours
 session-start-vault-context@@sz9@@tools/hook-templates/session-start-vault-context@@s/ \&\& "\$page" != "\$INDEX_FILE"//@@a tagged repo doc is reported twice
+session-start-vault-context@@sz10@@tools/hook-templates/session-start-vault-context@@s/wc -c < "\$VAULT_ROOT/wc -m < "$VAULT_ROOT/@@a file is measured in characters, not bytes
 vault-lib@@vl1@@tools/hook-templates/vault-lib@@s/\${ref:-main}/${ref:-master}/@@a vault with no origin/HEAD falls back to master instead of main
 vault-lib@@vl2@@tools/hook-templates/vault-lib@@s/ref="\${ref#origin\/}"/:/@@the default branch is reported as origin/trunk, not trunk
 vault-lib@@vl3@@tools/hook-templates/vault-lib@@s/--format='%h'/--format='%h %s'/@@commit subjects are listed with the unpushed hashes

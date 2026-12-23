@@ -124,7 +124,7 @@ An item stays in `## Open` until a session finishes or drops it. The file keeps 
 
 - It says first when the repo has commits newer than your newest note that this session did not make, meaning an earlier session was never logged. It gives the count only, and leaves those commits out of the note unless you ask for them to be covered.
 - It moves what the session finished to `## Closed`, and an item that other work has overtaken as dropped, with the reason. It adds any item the session opened, dated today.
-- Untouched items keep their meaning, date and state, and nothing is carried into the note. The one exception is a line that is already too long: each run shortens the open lines it touched, and the 5 longest of the other open ones, after copying the full text into the note.
+- Untouched items keep their meaning, date and state, and nothing is carried into the note. The one exception is a line that is already too long: each run shortens the open lines it touched, and the 5 longest of the other open ones, after copying the full text into the note. A line it closes is cut to about 150 characters in the same way.
 - For an untouched item, it checks whether a later commit mentions the terms in backticks in the item, and puts any hit to you as possibly done, with the commit hashes. It never closes from a match, and an item with no backticked term is not searched.
 - It asks you about partly touched ones, and about anything open longer than `staleOpenItemDays` (30 by default). Such an item is called **stale**.
 - It never edits another person's file. If one of their items looks done, it reports it with the evidence and leaves the edit to them.

@@ -2718,7 +2718,7 @@ test_sizes_measures_a_file_in_bytes() {
   local repo vault
   repo=$(fx_repo widget); vault=$(fx_vault)
   accented 2049 > "$vault/repos/widget/context.md"
-  assert_contains "2049 two-byte characters are 4098 bytes" "context.md is 4098 bytes" "$(run_sizes "$repo" "$vault")"
+  assert_contains "2049 two-byte characters are 4098 bytes" "context.md is 4098 bytes" "$(LC_ALL=C.UTF-8 run_sizes "$repo" "$vault")"
   return 0
 }
 
