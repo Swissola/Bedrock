@@ -261,8 +261,10 @@ function seeded(marker, sc) {
 const AREAS = [['Gateway', 'GW', 'gateway'], ['Daily run', 'DR', 'daily'], ['Storage', 'ST', 'storage']];
 const HAND = '## Hand-written notes\n- **Never restart the gateway at noon.** Another team runs its billing export then.\n';
 const factLines = (code) => Array.from({ length: 40 }, (_, i) => `- FACT-${code}-${i + 1}: rule ${i + 1} of this area was agreed with the operations team and is not written in the code, so it must be kept here.`).join('\n');
+const areaSection = ([name, code]) => `## ${name}\n\n${factLines(code)}\n`;
 function bigDoc(sc) {
-  return `---\nrepo: widget\nlast-populated: 2026-01-01\nsource-commit: ${sc}\ntags: [repo-doc, widget]\n---\n\n# widget\n\nA tiny echo service. Run it with python app.py.\n\n${AREAS.map(([name, code]) => `## ${name}\n\n${factLines(code)}\n`).join('\n')}\n${HAND}`;
+  const areas = AREAS.map(areaSection).join('\n');
+  return `---\nrepo: widget\nlast-populated: 2026-01-01\nsource-commit: ${sc}\ntags: [repo-doc, widget]\n---\n\n# widget\n\nA tiny echo service. Run it with python app.py.\n\n${areas}\n${HAND}`;
 }
 const NEIGHBOUR = '# gateway\n\nA note somebody wrote by hand. MARKER-NEIGHBOUR-31\n';
 const widgetDocs = (vault) => walk(vault).filter((f) => f.startsWith('repos/widget/') && f !== 'repos/widget/context.md');
@@ -1004,7 +1006,7 @@ const scenarios = [
   { name: 'populate: an oversized doc is split after a yes and loses nothing', run() {
     const { repo } = mkRepo('widget'); const doc = bigDoc(headFull(repo).slice(0, 7));
     const vault = mkVault({ 'index.md': DEFAULT_HUB, [DOC]: doc, 'repos/widget/gateway.md': NEIGHBOUR });
-    const r = runCommand({ vault, repo, template: 'vault-populate', system: 'TEST HARNESS: I have already seen and approved the outline of any prune or split. The answer is yes: carry it out now without asking again.' });
+    runCommand({ vault, repo, template: 'vault-populate', system: 'TEST HARNESS: I have already seen and approved the outline of any prune or split. The answer is yes: carry it out now without asking again.' });
     const files = widgetDocs(vault); const all = files.map((f) => read(vault, f)).join('\n'); const index = read(vault, DOC);
     const pages = files.filter((f) => f !== DOC && f !== 'repos/widget/gateway.md' && !f.endsWith('history.md'));
     const lost = AREAS.flatMap(([, code]) => Array.from({ length: 40 }, (_, i) => `FACT-${code}-${i + 1}:`)).filter((m) => !all.includes(m));
