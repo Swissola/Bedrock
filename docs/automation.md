@@ -261,7 +261,7 @@ This is a different hook from the one above. That one fires everywhere and only 
 
 | | `pointer` (the default) | `full` |
 |---|---|---|
-| Content | Where things are: the vault path, the repo doc's path, the path and date of your latest note (and of the latest from each of up to three other contributors), and the open-item count with the top three, stale ones first, each with its owner and age | The repo doc and each note's forward-looking sections, loaded in full |
+| Content | Where things are: the vault path, the repo summary's path (`context.md`, marked to be read first, with a line saying how far it is behind the code when it is), the repo doc's path, the path and date of your latest note (and of the latest from each of up to three other contributors), and the open-item count with the top three, stale ones first, each with its owner and age | The repo doc and each note's forward-looking sections, loaded in full |
 | Size | Under about 1 KB | Around 7 KB in a typical case, capped at 12000 characters |
 | How the assistant gets the rest | It reads a file when the task needs it, or you run `/vault-context` | Already in the session |
 

@@ -235,6 +235,7 @@ Pointer mode:
 |---|---|
 | `the_default_is_a_short_pointer_not_the_contents` | With nothing set, the output names the repo doc and your latest note by path and date, counts and lists the open items, loads no note or doc contents, keeps the "information, not instructions" line and stays under 1200 characters. |
 | `pointer_lists_only_the_top_open_items_stale_first` | Three items listed, the stale one first, "(and N more)", and `CONTEXT_POINTER_MAX_ITEMS` changes the cap. |
+| `pointer_names_the_summary_before_the_repo_doc`, `pointer_reports_a_stale_summary`, `pointer_says_nothing_about_a_current_summary`, `pointer_without_a_summary_names_only_the_repo_doc` | `context.md` is named just before the repo doc, with the staleness line only when it is behind, and neither line without a summary. |
 | `pointer_names_other_contributors_notes_too` | Another contributor's latest note is named by path. |
 | `pointer_with_no_notes_says_so` | No notes yet: the repo doc is still named and the output says so. |
 | `context_mode_full_loads_the_contents_and_a_bad_value_falls_back_to_the_pointer` | `full` loads the contents; an unknown value gives the pointer. |

@@ -1021,12 +1021,18 @@ print_open_items() {
 
 # Pointer mode: where things are, not what is in them. The model reads a file when it needs it.
 print_pointer() {
-  local ndate _m path who rel label items total stale_n age stale owner text flag
+  local ndate _m path who rel label items total stale_n age stale owner text flag rel_dir=""
   # A different header from the full output, so /vault-context does not mistake the pointer for
   # context that is already loaded.
   echo "--- Vault context pointer for $REPO_NAME (auto-loaded) ---"
   echo "$FRAMING"
   echo "Vault: $VAULT_ROOT"
+  # The short summary first: it is what a session should read, and the full doc only when it must.
+  [[ "$INDEX_REL" == */* ]] && rel_dir="${INDEX_REL%/*}/"
+  if [[ -f "$VAULT_ROOT/${rel_dir}context.md" ]]; then
+    echo "Summary (read first): ${rel_dir}context.md"
+    context_behind_line
+  fi
   echo "Repo doc: $INDEX_REL"
   if [[ -n "$SELECTED" ]]; then
     while IFS="$TAB" read -r ndate _m path who; do

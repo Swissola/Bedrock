@@ -2883,5 +2883,51 @@ test_conflicts_flag_works_with_a_space_and_brackets_in_the_path
 test_conflicts_flag_is_not_checked_without_a_user_name
 test_conflicts_flag_is_not_checked_when_the_folder_is_missing
 
+# --- the pointer names the repo summary first, and says when it is stale -------
+
+SUMMARY_LINE="Summary (read first): repos/widget/context.md"
+
+test_pointer_names_the_summary_before_the_repo_doc() {
+  local repo vault out
+  read -r repo vault <<< "$(ctx_fixture)"
+  out=$(run_default_mode "$repo" "$vault")
+  assert_eq "the summary line comes just before the repo doc" "$SUMMARY_LINE|Repo doc: repos/widget/index.md" "$(printf '%s\n' "$out" | grep -E '^(Summary|Repo doc:)' | paste -sd '|' -)"
+  return 0
+}
+
+test_pointer_reports_a_stale_summary() {
+  local repo vault out
+  read -r repo vault <<< "$(ctx_fixture)"
+  add_commits "$repo" 10
+  out=$(run_default_mode "$repo" "$vault")
+  assert_contains "a stale summary is reported" "Repo summary: 10 commits behind the code" "$out"
+  return 0
+}
+
+test_pointer_says_nothing_about_a_current_summary() {
+  local repo vault out
+  read -r repo vault <<< "$(ctx_fixture)"
+  out=$(run_default_mode "$repo" "$vault")
+  assert_contains "the summary is named" "$SUMMARY_LINE" "$out"
+  assert_not_contains "nothing about being behind" "Repo summary:" "$out"
+  return 0
+}
+
+test_pointer_without_a_summary_names_only_the_repo_doc() {
+  local repo vault out
+  read -r repo vault <<< "$(ctx_fixture)"
+  rm "$vault/repos/widget/context.md"
+  out=$(run_default_mode "$repo" "$vault")
+  assert_contains "the repo doc is named" "Repo doc: repos/widget/index.md" "$out"
+  assert_not_contains "no summary line" "Summary (read first)" "$out"
+  assert_not_contains "no staleness line" "Repo summary:" "$out"
+  return 0
+}
+
+test_pointer_names_the_summary_before_the_repo_doc
+test_pointer_reports_a_stale_summary
+test_pointer_says_nothing_about_a_current_summary
+test_pointer_without_a_summary_names_only_the_repo_doc
+
 echo "--- $PASS passed, $FAIL failed ---"
 [[ "$FAIL" -eq 0 ]]
