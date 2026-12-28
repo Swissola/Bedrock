@@ -24,7 +24,7 @@ All keys are optional. A missing key takes its default, unknown keys are ignored
 |---|---|---|---|
 | `dailyNotesPath` | `daily-notes/{author}` | Folder for daily notes. `{author}` (from `git config user.name`, or each contributor's subfolder when reading) and `{repo}` are filled in | log, context, populate, `session-start-vault-context` |
 | `filenamePattern` | `{date}-{repo}-{topic}` | Note filename without `.md`. `session-start-vault-context` uses the `{repo}` part to tell which repo a note belongs to. A pattern without `{repo}` still works, but the hook then cannot tell which repo a note is about and treats every note as relevant, so use `{repo}` if the vault holds more than one repo | log, `session-start-vault-context` |
-| `reposPath` | `repos/{repo}/index.md` | Where a repo's reference doc lives | context, populate, `post-merge`, `session-start-vault-context` |
+| `reposPath` | `repos/{repo}/index.md` | Where a repo's reference doc lives. Splitting a large doc into pages needs each repo to have its own folder | context, populate, `post-merge`, `session-start-vault-context` |
 | `repoNameCase` | `lower` | `lower`: the repo name used for `{repo}` is lowercased. `keep`: used exactly as the repo's folder is named (a repo called `Widget-Service` stays `Widget-Service`). Everything that reads it names notes and docs the same way, wherever they are written or found | log, context, populate, `session-start-vault-context`, `post-merge` |
 | `hubNote` | `index.md` | The vault's hub note. `none` if there isn't one | context, populate |
 

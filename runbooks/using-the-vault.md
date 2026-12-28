@@ -157,6 +157,8 @@ A blank vault stays blank unless someone deliberately fills it. Waiting for repo
 
 6. **Revisit it when the system materially changes** (a major migration, an architecture change), not on a fixed schedule. A repo doc that has silently gone stale is worse than one that's honestly thin. If you set `repoDocBehindCommits` in `vault-config.md` ([`docs/vault-config.md`](../docs/vault-config.md)), `/vault-log` says when the code has moved that many commits past the commit the doc was built from, and offers `/vault-populate`. It never runs it for you, since the result is a draft to read.
 
+7. **Keep it small.** A repo doc says how the system works now, so history and status stay in daily notes. If it passes 15 KB, `/vault-populate` offers to move large areas to pages beside it, one level deep, leaving `index.md` as the overview with a `## Pages` table. History the repo itself does not hold moves to a `history.md` page rather than being dropped.
+
 ## Cross-linking
 
 Use `[[repos/x/y]]`-style wikilinks liberally. Durable docs in `repos/` and `runbooks/` link to each other both ways when they're related. Daily notes link *out* to the durable docs they touched, but durable docs don't usually link back to individual daily notes: there'd be too many, and they're not the current-state reference.

@@ -155,6 +155,7 @@ post-merge@@pm23@@tools/hook-templates/post-merge@@s/amend|1) exit 0 ;;/amend) e
 post-merge@@pm24@@tools/hook-templates/post-merge@@s/rejected --restricted, which post-merge relies on/rejected the flag, which post-merge relies on/@@a claude that rejects --restricted is no longer reported as such
 post-merge@@pm25@@tools/hook-templates/post-merge@@s/(tfvars|kdbx|jks/(kdbx|jks/@@.tfvars files reach the model
 post-merge@@pm26@@tools/hook-templates/post-merge@@s/npmrc|//@@.npmrc files reach the model
+post-merge@@pm27@@tools/hook-templates/post-merge@@s/grep -qx '## Pages \*'/false/@@a split doc has its source-commit moved on, marking unread pages as current
 pre-commit@@pc8@@tools/hook-templates/pre-commit@@s/-ne 1 \]\]/-ne 99 ]]/@@a real finding (exit 1) is reported as a scanner failure
 pre-commit@@pc9@@tools/hook-templates/pre-commit@@s/^        exit 1$/        exit 0/@@strict mode no longer blocks when the scanner itself failed
 session-start-vault-context@@cx31@@tools/hook-templates/session-start-vault-context@@s/POINTER_MAX_ITEMS:-3/POINTER_MAX_ITEMS:-9/@@the pointer lists nine open items, not three

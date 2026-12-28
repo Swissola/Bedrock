@@ -346,6 +346,14 @@ new_sha=$(git rev-parse --short HEAD 2>/dev/null)
     fi
     changed_data=$(printf '%s\n' "$changed" | jq -Rsc '[splits("\n") | select(length > 0)]')
 
+    # A doc with a `## Pages` table has been split over separate pages, which this run may not write.
+    # Moving source-commit on would mark them current, and the next refresh would skip these commits.
+    if tr -d '\r' < "$VAULT_ROOT/$DOC_TARGET" | grep -qx '## Pages *'; then
+        stamp_rule="This doc is a map over separate pages: update only the map in that file, set last-populated: $(date +%Y-%m-%d), leave source-commit exactly as it is"
+    else
+        stamp_rule="Keep the doc's frontmatter current: set last-populated: $(date +%Y-%m-%d) and source-commit: ${new_sha}"
+    fi
+
     READ_NAME="${READ_TOOL#mcp__obsidian__}"  # kept out of the heredoc: macOS bash 3.2 mis-parses it there
     # read -d '' instead of $(cat <<EOF): bash 3.2 (macOS) mis-parses a heredoc with quotes and
     # parentheses inside a command substitution. Returns 1 at EOF, which is expected.
@@ -371,7 +379,7 @@ Instructions:
 4. Never use $PATCH_TOOL (heading-targeting can be unreliable and can wipe a doc down
    to just its title) - always full $READ_NAME, edit the content yourself, then full
    $WRITE_TOOL of the complete updated document.
-5. Keep the doc's frontmatter current: set last-populated: $(date +%Y-%m-%d) and source-commit: ${new_sha}
+5. ${stamp_rule}
    (add the frontmatter if the doc has none, and remove any old "*Last updated: ...*" line from the body), and keep the tags repo-doc and $REPO_NAME.
 6. Never change anything under the "## Hand-written notes" heading: leave that section exactly as it is.
 7. If any mcp__obsidian__* call fails or is unavailable, print the literal string

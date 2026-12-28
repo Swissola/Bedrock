@@ -827,13 +827,17 @@ remind_line() {
   return 0
 }
 
-# The source-commit in a file's frontmatter, as written, or nothing. Used only if it looks like a hash,
-# and never shown as written.
+# The source-commit in a file's frontmatter, without the YAML quotes a hash that reads as a number is
+# written with, or nothing. Used only if it looks like a hash, and never shown as written.
 source_commit_of() {
   tr -d '\r' < "$1" | awk '
     NR == 1 { if ($0 != "---") exit; next }
     $0 == "---" { exit }
-    index($0, "source-commit:") == 1 { sub(/^source-commit:[ \t]*/, ""); sub(/[ \t]+$/, ""); print; exit }'
+    index($0, "source-commit:") == 1 {
+      sub(/^source-commit:[ \t]*/, ""); sub(/[ \t]+$/, "")
+      q = substr($0, 1, 1)
+      if (length($0) > 1 && (q == "\"" || q == "\047") && substr($0, length($0)) == q) $0 = substr($0, 2, length($0) - 2)
+      print; exit }'
   return 0
 }
 
