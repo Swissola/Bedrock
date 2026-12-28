@@ -2787,5 +2787,101 @@ test_sizes_checks_generated_pages_and_no_other_neighbour
 test_sizes_counts_only_your_own_long_open_lines
 test_sizes_reads_a_flat_vault_and_needs_no_repo_doc
 
+# --- `--conflicts`: open-items files that must not be written ----------------
+
+run_conflicts() {
+  local repo="$1" vault="$2"; shift 2
+  ( cd "$repo" && env VAULT_ROOT="$vault" "$@" bash "$HOOK_SCRIPT" --conflicts 2>&1 < /dev/null )
+  return 0
+}
+
+# A repo, a vault, and alice's open-items file for widget. Prints "repo vault".
+conflict_fixture() {
+  local repo vault
+  repo=$(fx_repo widget); vault=$(fx_vault)
+  mkdir -p "$vault/daily-notes/alice"
+  echo "## Open" > "$vault/daily-notes/alice/open-items-widget.md"
+  echo "$repo $vault"
+  return 0
+}
+
+COPY_NAME="open-items-widget.sync-conflict-20261228-101010-ABCDEFG.md"
+CONFLICT_LINE="Conflict: daily-notes/alice/open-items-widget.md has a sync-conflict copy or merge markers."
+
+test_conflicts_flag_says_none_and_names_the_folder() {
+  local repo vault
+  read -r repo vault <<< "$(conflict_fixture)"
+  assert_eq "clean: none, naming the folder" "Conflicts: none in daily-notes/alice." "$(run_conflicts "$repo" "$vault")"
+  return 0
+}
+
+test_conflicts_flag_names_a_sync_conflict_copy() {
+  local repo vault
+  read -r repo vault <<< "$(conflict_fixture)"
+  echo x > "$vault/daily-notes/alice/$COPY_NAME"
+  assert_eq "a conflict copy is named once" "$CONFLICT_LINE" "$(run_conflicts "$repo" "$vault")"
+  return 0
+}
+
+test_conflicts_flag_names_a_copy_with_no_main_file() {
+  local repo vault
+  read -r repo vault <<< "$(conflict_fixture)"
+  mv "$vault/daily-notes/alice/open-items-widget.md" "$vault/daily-notes/alice/$COPY_NAME"
+  assert_eq "an orphaned copy is named" "$CONFLICT_LINE" "$(run_conflicts "$repo" "$vault")"
+  return 0
+}
+
+test_conflicts_flag_names_merge_markers_in_another_repo() {
+  local repo vault
+  read -r repo vault <<< "$(conflict_fixture)"
+  printf '<<<<<<< ours\n' > "$vault/daily-notes/alice/open-items-gadget.md"
+  assert_eq "another repo's file with markers is named" "Conflict: daily-notes/alice/open-items-gadget.md has a sync-conflict copy or merge markers." "$(run_conflicts "$repo" "$vault")"
+  return 0
+}
+
+test_conflicts_flag_ignores_another_authors_file() {
+  local repo vault
+  read -r repo vault <<< "$(conflict_fixture)"
+  mkdir -p "$vault/daily-notes/bob"
+  echo x > "$vault/daily-notes/bob/$COPY_NAME"
+  assert_eq "bob's conflict is not yours" "Conflicts: none in daily-notes/alice." "$(run_conflicts "$repo" "$vault")"
+  return 0
+}
+
+test_conflicts_flag_works_with_a_space_and_brackets_in_the_path() {
+  local repo vault
+  repo=$(fx_repo widget); vault="$(fx_dir)/v [1]"
+  mkdir -p "$vault/In box/daily-notes"
+  printf -- '---\ndailyNotesPath: In box/daily-notes\n---\n' > "$vault/vault-config.md"
+  echo x > "$vault/In box/daily-notes/open-items-widget.md"
+  echo x > "$vault/In box/daily-notes/$COPY_NAME"
+  assert_eq "found under a path with a space and brackets" "Conflict: In box/daily-notes/open-items-widget.md has a sync-conflict copy or merge markers." "$(run_conflicts "$repo" "$vault")"
+  return 0
+}
+
+test_conflicts_flag_is_not_checked_without_a_user_name() {
+  local repo vault
+  read -r repo vault <<< "$(conflict_fixture)"
+  git -C "$repo" config --unset user.name
+  assert_eq "no name: not checked" "Conflicts: not checked, no git user.name." "$(run_conflicts "$repo" "$vault" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null)"
+  return 0
+}
+
+test_conflicts_flag_is_not_checked_when_the_folder_is_missing() {
+  local repo vault
+  repo=$(fx_repo widget); vault=$(fx_vault)
+  assert_eq "no folder: not checked" "Conflicts: not checked, the folder daily-notes/alice does not exist." "$(run_conflicts "$repo" "$vault")"
+  return 0
+}
+
+test_conflicts_flag_says_none_and_names_the_folder
+test_conflicts_flag_names_a_sync_conflict_copy
+test_conflicts_flag_names_a_copy_with_no_main_file
+test_conflicts_flag_names_merge_markers_in_another_repo
+test_conflicts_flag_ignores_another_authors_file
+test_conflicts_flag_works_with_a_space_and_brackets_in_the_path
+test_conflicts_flag_is_not_checked_without_a_user_name
+test_conflicts_flag_is_not_checked_when_the_folder_is_missing
+
 echo "--- $PASS passed, $FAIL failed ---"
 [[ "$FAIL" -eq 0 ]]

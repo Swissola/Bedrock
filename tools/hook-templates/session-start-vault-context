@@ -103,6 +103,10 @@ set -u
 # generated pages, the summary, and long lines in your open-items file. The commands cannot count
 # bytes reliably, so they ask here. Nothing is printed when everything is within bounds.
 #
+# `--conflicts` names your open-items files that have a Syncthing conflict copy or merge markers, for
+# every repo, so /vault-log need not list the folder. It always says what it found: "none" with the
+# folder it looked in, or why it could not look, so that silence never reads as an all-clear.
+#
 # `--remind` is for a Stop hook: it reads the event from stdin itself, and prints a JSON systemMessage
 # saying the repo is behind its newest note, at most once per session per hour. Off unless
 # `unloggedReminderCommits` is set in vault-config.md.
@@ -111,12 +115,14 @@ DOC_ONLY=0
 CONTEXT_ONLY=0
 REMIND_ONLY=0
 SIZES_ONLY=0
+CONFLICTS_ONLY=0
 case "${1:-}" in
   --behind) BEHIND_ONLY=1 ;;
   --doc-behind) BEHIND_ONLY=1; DOC_ONLY=1 ;;
   --context-behind) BEHIND_ONLY=1; CONTEXT_ONLY=1 ;;
   --remind) BEHIND_ONLY=1; REMIND_ONLY=1 ;;
   --sizes) BEHIND_ONLY=1; SIZES_ONLY=1 ;;
+  --conflicts) BEHIND_ONLY=1; CONFLICTS_ONLY=1 ;;
   *) ;;
 esac
 
@@ -709,6 +715,12 @@ open_items_file_for() {
   return 0
 }
 
+# A path as a literal glob pattern, with forward slashes, so that a folder named `v [1]` still matches.
+glob_escape() {
+  printf '%s' "${1//\\//}" | sed 's/[][*?]/\\&/g'
+  return 0
+}
+
 # True if the open-items file is in conflict: a Syncthing conflict copy beside it, or merge markers
 # in it. Its items are then not listed, because they cannot be trusted.
 open_items_conflict() {
@@ -716,7 +728,7 @@ open_items_conflict() {
   dir="${file%/*}"
   base="${file##*/}"
   base="${base%.md}"
-  compgen -G "$dir/$base.sync-conflict-*" >/dev/null && return 0
+  compgen -G "$(glob_escape "$dir/$base").sync-conflict-*" >/dev/null && return 0
   grep -q '^<<<<<<< ' "$file" 2>/dev/null && return 0
   return 1
 }
@@ -732,6 +744,32 @@ conflict_lines() {
   done <<EOF
 $ALL_SORTED
 EOF
+  return 0
+}
+
+# Your open-items files that must not be written, whichever repo each is for. A conflict copy counts
+# even when the file it was copied from is gone.
+conflicts_all_lines() {
+  local folder pattern dir f name main seen="" found=0
+  if [[ "$HAS_AUTHOR" = 1 && -z "$AUTHOR_SLUG" ]]; then echo "Conflicts: not checked, no git user.name."; return 0; fi
+  folder="${DAILY_PATH//\{author\}/$AUTHOR_SLUG}"
+  folder="${folder%/}"
+  pattern="$(glob_escape "$VAULT_ROOT/$folder")"
+  pattern="${pattern//\{repo\}/*}"
+  if ! compgen -G "$pattern" >/dev/null; then echo "Conflicts: not checked, the folder $folder does not exist."; return 0; fi
+  while IFS= read -r f; do
+    name="${f##*/}"
+    name="${name%.sync-conflict-*}"
+    main="${f%/*}/${name%.md}.md"
+    case "$seen" in *"|$main|"*) continue ;; esac
+    seen="$seen|$main|"
+    if open_items_conflict "$main"; then
+      dir="${VAULT_ROOT//\\//}/"
+      echo "Conflict: ${main#"$dir"} has a sync-conflict copy or merge markers."
+      found=1
+    fi
+  done < <(compgen -G "$pattern/open-items-*.md")
+  [[ "$found" = 1 ]] || echo "Conflicts: none in $folder."
   return 0
 }
 
@@ -1031,6 +1069,7 @@ if [[ "$BEHIND_ONLY" = 1 ]]; then
   elif [[ "$DOC_ONLY" = 1 ]]; then doc_behind_line
   elif [[ "$CONTEXT_ONLY" = 1 ]]; then context_behind_line
   elif [[ "$SIZES_ONLY" = 1 ]]; then sizes_lines
+  elif [[ "$CONFLICTS_ONLY" = 1 ]]; then conflicts_all_lines
   else behind_line; fi
   exit 0
 fi
