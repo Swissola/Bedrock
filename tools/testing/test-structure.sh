@@ -187,7 +187,7 @@ test_the_example_wiki_config_is_valid_json_with_the_keys_the_script_reads() {
 # The vault commands moved to version 4 with per-repo notes (see the design in docs/superpowers/specs).
 test_vault_command_templates_carry_the_expected_versions() {
   local pair n want v
-  for pair in vault-log:12 vault-context:9 vault-populate:6; do
+  for pair in vault-log:13 vault-context:9 vault-populate:6; do
     n="${pair%%:*}"; want="${pair##*:}"
     v="$(grep -o 'bedrock-template: [a-z-]*, version [0-9]*' "$TOOLS_DIR/command-templates/$n.md" | head -n1 | sed -E 's/.*version //')"
     assert_eq "$n.md is at version $want" "$want" "$v"
@@ -203,7 +203,7 @@ test_vault_commands_pre_approve_exactly_the_hook_command_they_run() {
   local pair name flag f cmd body_cmd shell n
   # Each pair is a command and the hook flag it runs. The template holds $HOME literally, for the
   # shell to expand when the command runs, so it is escaped here to stay literal.
-  for pair in vault-context:--behind vault-context:--context-behind vault-log:--behind vault-log:--doc-behind vault-log:--sizes vault-populate:--sizes; do
+  for pair in vault-context:--behind vault-context:--context-behind vault-log:--behind vault-log:--doc-behind vault-log:--sizes vault-log:--context-behind vault-log:--conflicts vault-populate:--sizes; do
     name="${pair%%:*}"; flag="${pair##*:}"
     f="$TOOLS_DIR/command-templates/$name.md"
     cmd="bash \"\$HOME/.claude/hook-templates/session-start-vault-context.sh\" $flag"
@@ -279,6 +279,8 @@ test_the_open_item_limit_is_the_same_in_the_hook_and_the_templates() {
   assert_eq "/vault-log keeps secrets out of the copied line" "yes" "$(grep -qF 'apart from any secret' "$f" && echo yes || echo no)"
   assert_eq "/vault-log drops the checkbox from the copied line" "yes" "$(grep -qF 'without its `- [ ]` box' "$f" && echo yes || echo no)"
   assert_eq "/vault-log reports the size check after it has written" "yes" "$(grep -qF 'After writing, run' "$f" && echo yes || echo no)"
+  assert_eq "/vault-log skips the listing once the conflict check has answered" "yes" "$(grep -qF 'do not list the folder' "$f" && echo yes || echo no)"
+  assert_eq "/vault-log trusts an all-clear only when it names the folder" "yes" "$(grep -qF 'Conflicts: none in' "$f" && echo yes || echo no)"
   assert_eq "/vault-log copies the full text before shortening" "yes" "$(grep -qF 'before shortening' "$f" && echo yes || echo no)"
   return 0
 }

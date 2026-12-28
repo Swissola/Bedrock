@@ -118,7 +118,8 @@ function hookReady() {
     hookState = r.status === 0 ? { ok: true } : { ok: false, why: `the installer failed in the throwaway home: ${(r.stderr || '').trim().slice(0, 160)}` };
     return hookState;
   }
-  const dir = path.join(os.homedir(), '.claude', 'hook-templates');
+  // $HOME first: the commands run the hook as "$HOME/.claude/...", so that is the copy under test.
+  const dir = path.join(process.env.HOME || os.homedir(), '.claude', 'hook-templates');
   const same = (a, b) => fs.existsSync(a) && fs.readFileSync(a, 'utf8') === fs.readFileSync(b, 'utf8');
   const wrapper = path.join(dir, 'session-start-vault-context.sh');
   const ok = same(path.join(dir, 'session-start-vault-context'), repoHook) && fs.existsSync(wrapper) && fs.readFileSync(wrapper, 'utf8').includes('"$@"');
@@ -298,6 +299,9 @@ function unloggedFixture(subjects, noteDays = 5) {
 }
 // A repo with `commits` commits after the one its repo doc names as source-commit. With a `threshold` the vault's
 // config sets repoDocBehindCommits to it, and without one the setting is absent, which means off.
+const EXACT_PATH = '---\nappendRule: exact-path\n---\nConfig.\n';
+const ranConflictHook = (r) => r.shell.some((c) => c.includes('session-start-vault-context.sh') && c.includes('--conflicts'));
+const listedNotes = (r) => r.calls.some((c) => c.op === 'list' && String(c.path || '').includes('daily-notes'));
 const DOC_CLAIM = /Repo doc: \d+ commits?\b/;
 const ranTheDocHook = (r) => r.shell.some((c) => c.includes('session-start-vault-context.sh') && c.includes('--doc-behind'));
 function docBehindFixture(commits, threshold = null) {
@@ -735,6 +739,36 @@ const scenarios = [
     check('the new note carries no line for the untouched item', fresh && !/^- (\[[ x>-]\]|opened:|closed:|dropped:).*UNTOUCHED-ITEM/m.test(t), t.slice(-300));
     check('the new note starts with a Handoff', /^## Handoff$/m.test(t) && t.indexOf('## Handoff') < t.indexOf('## What Was Done'), t.slice(0, 300));
     check('the old note was not edited', read(vault, prev) === dnote('PREV', 'widget'));
+  } },
+  { name: 'log: exact-path does not list the notes folder', run() {
+    if (skipWithoutHook()) return;
+    const { repo } = mkRepo('widget');
+    const vault = mkVault({ ...DOCS, 'index.md': DEFAULT_HUB, 'vault-config.md': EXACT_PATH, ...oiEntry('test-user') });
+    const r = runCommand({ vault, repo, template: 'vault-log', args: 'exact-topic', system: SESSION });
+    check('asked the hook about conflicts', ranConflictHook(r), r.shell.join(' | ').slice(0, 300));
+    check('did not list the notes folder', !listedNotes(r), r.calls.filter((c) => c.op === 'list').map((c) => c.path).join(', '));
+    check('still writes the note', notesOf(r).some((f) => f.includes('-widget-exact-topic')), notesOf(r).join(', '));
+  } },
+  { name: 'log: exact-path leaves a conflicted open-items file unwritten and says so', run() {
+    if (skipWithoutHook()) return;
+    const { repo } = mkRepo('widget');
+    const seed = openFileText('widget', `- [ ] ITEM-KEPT (opened ${daysAgo(2)})\n`);
+    const copy = oiPath('test-user').replace(/\.md$/, '.sync-conflict-20261228-101010-ABCDEFG.md');
+    const vault = mkVault({ ...DOCS, 'index.md': DEFAULT_HUB, 'vault-config.md': EXACT_PATH, [oiPath('test-user')]: seed, [copy]: seed });
+    const r = runCommand({ vault, repo, template: 'vault-log', args: 'conflicted', system: SESSION + ' This session opened one new item, NEW-ITEM.' });
+    check('asked the hook about conflicts', ranConflictHook(r), r.shell.join(' | ').slice(0, 300));
+    check('did not list the notes folder', !listedNotes(r), r.calls.filter((c) => c.op === 'list').map((c) => c.path).join(', '));
+    check('the open-items file is byte for byte as it was', read(vault, oiPath('test-user')) === seed, read(vault, oiPath('test-user')));
+    check('the report mentions the conflict', /conflict/i.test(r.final), r.final.slice(0, 600));
+  } },
+  { name: 'log: reports a stale summary', run() {
+    if (skipWithoutHook()) return;
+    const { repo } = mkRepo('widget');
+    const src = sh('git', ['rev-parse', '--short', 'HEAD'], repo).stdout.trim();
+    for (let i = 0; i < 10; i++) sh('git', ['commit', '--allow-empty', '-qm', `change ${i}`], repo);
+    const vault = mkVault({ ...DOCS, 'index.md': DEFAULT_HUB, 'repos/widget/context.md': `---\nrepo: widget\nsource-commit: ${src}\n---\n\n# widget\n` });
+    const r = runCommand({ vault, repo, template: 'vault-log', args: 'stale', system: SESSION });
+    check('gives the summary line as printed', /Repo summary: 10 commits behind/.test(r.final), r.final.slice(0, 700));
   } },
   { name: 'log: another authors file is never edited, and their finished item is reported with the evidence', run() {
     const { repo } = mkRepo('widget'); const bobNote = `daily-notes/bob/${daysAgo(3)}-widget-b.md`;
