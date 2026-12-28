@@ -131,7 +131,7 @@ After converting, check two settings in `vault-config.md`, which the script poin
 
 ## Backends
 
-An **MCP backend** is the server that provides the `obsidian` MCP tools. Bedrock supports two.
+An **MCP backend** is the server that provides the `obsidian` MCP tools. Bedrock supports two. With MCPVault, use 0.20.0 or later (the installer configures `@latest`): `/vault-context <topic>` relies on its search line numbers to find the matching section.
 
 | | Local REST API plugin | MCPVault |
 |---|---|---|

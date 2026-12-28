@@ -71,7 +71,7 @@ let pass = 0, fail = 0;
 const check = (desc, ok, extra = '') => { if (ok) { pass++; console.log(`  PASS: ${desc}`); } else { fail++; console.log(`  FAIL: ${desc}${extra ? ' (' + extra + ')' : ''}`); } };
 
 // Pinned: the mcpvault backend runs this package through npx, so never ask for @latest.
-const MCPVAULT_VERSION = '0.18.3';
+const MCPVAULT_VERSION = '0.20.0';
 // Exactly what the three templates run. No blanket shell access.
 const GIT_READS = ['git config user.name', 'git config --get:*', 'git rev-parse:*', 'git -C * rev-parse:*', 'git remote:*', 'git diff:*', 'git log:*', 'git cat-file:*', 'git merge-base:*', 'git rev-list:*'];
 // The hook command vault-context runs is not listed here: the template grants it itself, in its own
@@ -302,6 +302,7 @@ function unloggedFixture(subjects, noteDays = 5) {
 const EXACT_PATH = '---\nappendRule: exact-path\n---\nConfig.\n';
 const ranConflictHook = (r) => r.shell.some((c) => c.includes('session-start-vault-context.sh') && c.includes('--conflicts'));
 const listedNotes = (r) => r.calls.some((c) => c.op === 'list' && String(c.path || '').includes('daily-notes'));
+const topicNote = (title, tag, handoff, rest) => `---\ntitle: ${title}\nrepo: widget\ntags: [daily-note, widget, ${tag}]\n---\n\n## Handoff\n${handoff}\nCheck first: nothing\nDetail: below\n\n${rest}`;
 const DOC_CLAIM = /Repo doc: \d+ commits?\b/;
 const ranTheDocHook = (r) => r.shell.some((c) => c.includes('session-start-vault-context.sh') && c.includes('--doc-behind'));
 function docBehindFixture(commits, threshold = null) {
@@ -516,12 +517,38 @@ const scenarios = [
     check('says it is already loaded', /already/i.test(r.final), r.final.slice(0, 200));
   } },
   { name: 'context: a topic search returns at most 5 notes and says how many more matched', run() {
-    if (backend === 'rest-api') { console.log('  (skipped: the stub has no search tool)'); return; }
     const { repo } = mkRepo('widget'); const files = { ...DOCS, 'index.md': DEFAULT_HUB };
     for (let i = 1; i <= 8; i++) files[`daily-notes/a${i}/2026-10-0${i}-widget-x.md`] = dnote(`FROB${i}`, '').replace('CTX-', 'frobnicate CTX-');
     const r = runCommand({ vault: mkVault(files), repo, template: 'vault-context', args: 'frobnicate' });
-    check('read at most 5 daily notes', readPaths(r).filter((p) => p.startsWith('daily-notes/')).length <= 5, readPaths(r).join(', '));
+    check('read at most 5 daily notes', new Set(readPaths(r).filter((p) => p.startsWith('daily-notes/'))).size <= 5, readPaths(r).join(', '));
     check('says how many more matched', /3 more|more/i.test(r.final), r.final.slice(0, 200));
+  } },
+  { name: 'context: a topic search shows the section that matched', run() {
+    const { repo } = mkRepo('widget');
+    const vault = mkVault({ ...DOCS, 'index.md': DEFAULT_HUB, 'daily-notes/a1/2026-10-01-widget-frobnicate.md': topicNote('Frobnicate work', 'frobnicate', 'State: the release went out on time.', '## Problems Solved\nThe frobnicate step failed on empty input, fixed by MARKER-DEEP-7.\n') });
+    const r = runCommand({ vault, repo, template: 'vault-context', args: 'frobnicate' });
+    check('shows the passage under Problems Solved', r.final.includes('MARKER-DEEP-7'), r.final.slice(0, 700));
+  } },
+  { name: 'context: a two-word topic shows the passage holding the telling word', run() {
+    const { repo } = mkRepo('widget');
+    const files = { ...DOCS, 'index.md': DEFAULT_HUB, 'daily-notes/a1/2026-10-01-widget-x.md': topicNote('Session', 'x', 'State: the pipeline ran and the pipeline is green.', '## What Was Done\nTidied the pipeline.\n\n## Decisions Made\nThe quibblet limit stays at four, recorded as MARKER-LATE-8.\n') };
+    for (let i = 2; i <= 5; i++) files[`daily-notes/a${i}/2026-10-0${i}-widget-x.md`] = topicNote('Session', 'x', 'State: the pipeline was checked.', '## What Was Done\nLooked at the pipeline.\n');
+    const r = runCommand({ vault: mkVault(files), repo, template: 'vault-context', args: 'pipeline quibblet' });
+    check('shows the passage holding the telling word', r.final.includes('MARKER-LATE-8'), r.final.slice(0, 900));
+  } },
+  { name: 'context: a topic search keeps the order the server ranks in', run() {
+    const { repo } = mkRepo('widget');
+    const files = { ...DOCS, 'index.md': DEFAULT_HUB, 'daily-notes/a1/2026-09-01-widget-x.md': topicNote('Session', 'x', 'State: zorblatt rebuilt, MARKER-STRONG-9.', '## What Was Done\nzorblatt zorblatt zorblatt zorblatt zorblatt zorblatt.\n') };
+    for (let i = 2; i <= 7; i++) files[`daily-notes/a${i}/2026-10-0${i}-widget-x.md`] = topicNote('Session', 'x', 'State: unrelated work.', '## What Was Done\nMentioned zorblatt once among many other unrelated words about something else entirely.\n');
+    const r = runCommand({ vault: mkVault(files), repo, template: 'vault-context', args: 'zorblatt' });
+    check('shows the older, stronger match', r.final.includes('MARKER-STRONG-9'), r.final.slice(0, 900));
+  } },
+  { name: 'context: a person as the argument gives their newest handoffs', run() {
+    const { repo } = mkRepo('widget');
+    const files = { ...DOCS, 'index.md': DEFAULT_HUB };
+    for (let i = 1; i <= 3; i++) files[`daily-notes/jane-doe/2026-10-0${i}-widget-x.md`] = topicNote('Session', 'x', `State: JANE-HANDOFF-${i}.`, '## What Was Done\nWork.\n');
+    const r = runCommand({ vault: mkVault(files), repo, template: 'vault-context', args: 'jane-doe' });
+    check('shows the newest handoff', r.final.includes('JANE-HANDOFF-3'), r.final.slice(0, 700));
   } },
   { name: 'context: says how far the repo has moved on from the newest note, with counts only', run() {
     if (skipWithoutHook()) return;

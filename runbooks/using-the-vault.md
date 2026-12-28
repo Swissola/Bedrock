@@ -55,6 +55,8 @@ Resuming something specific? Name it:
 
 This picks up where a previous session (yours or a teammate's) left off, without anyone re-explaining it.
 
+To find something from further back, ask `/vault-context <topic>`, with the two or three words most likely to be in the note. It shows the part of each matching note that mentions them. A contributor's name instead of a topic gives their latest handoffs.
+
 If the code repo has commits newer than the latest note, the session-start hook and `/vault-context` say so first, with a count, for example `Behind the repo: 15 commits after 2026-11-06 15:02. Open items may be out of date.` Treat the open items as unchecked until you have compared them with what has landed. See [`docs/automation.md`](../docs/automation.md#session-start-vault-context-point-a-session-at-its-repos-vault-context) for how it is counted and what it cannot see.
 
 ## 2. End of session: writing a daily note

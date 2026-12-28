@@ -187,7 +187,7 @@ test_the_example_wiki_config_is_valid_json_with_the_keys_the_script_reads() {
 # The vault commands moved to version 4 with per-repo notes (see the design in docs/superpowers/specs).
 test_vault_command_templates_carry_the_expected_versions() {
   local pair n want v
-  for pair in vault-log:13 vault-context:9 vault-populate:6; do
+  for pair in vault-log:13 vault-context:10 vault-populate:6; do
     n="${pair%%:*}"; want="${pair##*:}"
     v="$(grep -o 'bedrock-template: [a-z-]*, version [0-9]*' "$TOOLS_DIR/command-templates/$n.md" | head -n1 | sed -E 's/.*version //')"
     assert_eq "$n.md is at version $want" "$want" "$v"
@@ -247,6 +247,10 @@ test_vault_populate_prunes_and_splits_a_large_doc_safely() {
     '## Pages' 'Never write an existing file that lacks the `repo-page` tag' 'wait for a yes' \
     'Write the pages first and the doc last' 'read and write only those pages and the doc'; do
     assert_eq "/vault-populate says: $words" "yes" "$(grep -qF -- "$words" "$f" && echo yes || echo no)"
+  done
+  local ctx_t="$TOOLS_DIR/command-templates/vault-context.md" needle
+  for needle in 'limit: 10' 'pathPrefix' 'distinctive words' '1,000 characters'; do
+    assert_eq "/vault-context's topic search says: $needle" "yes" "$(grep -qF "$needle" "$ctx_t" && echo yes || echo no)"
   done
   assert_eq "a topic search opens only the matching page" "yes" "$(grep -qF 'only the page that covers the topic' "$TOOLS_DIR/command-templates/vault-context.md" && echo yes || echo no)"
   return 0
