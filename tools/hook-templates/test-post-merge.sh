@@ -928,6 +928,29 @@ test_noise_and_secret_shaped_files_never_reach_the_prompt() {
   return $?
 }
 
+# A split doc is a map over separate pages. The hook may write only the map, so moving
+# source-commit on would mark the pages current and the next refresh would skip these commits.
+test_a_split_doc_keeps_its_source_commit() {
+  local new ending
+  for ending in '' $'\r'; do
+    fx_new
+    printf '# widget%s\n\n## Pages%s\n\n| Page | Covers | Paths |\n' "$ending" "$ending" > "$FX_VAULT/repos/$REPO_NAME/index.md"
+    git -C "$FX_VAULT" commit -aq -m "split doc"
+    make_capturing_claude "$FX_BIN" "stub done" "$INDEX_CONTENT"
+    echo "$CHANGE_MSG" >> "$FX_REPO/README.md"
+    git -C "$FX_REPO" commit -aq -m "$CHANGE_MSG"
+    new=$(git -C "$FX_REPO" rev-parse --short HEAD)
+    ( cd "$FX_REPO" && env PATH="$FX_BIN:$PATH" VAULT_ROOT="$FX_VAULT" HOOK_LOG_DIR="$FX_LOG" bash "$HOOK_SCRIPT" )
+    wait_for_file "$FX_LOG/widget-service-post-merge.log"
+    local argv="$FX_BIN/argv.txt"
+    assert_eq "split doc: prompt leaves source-commit alone" "yes" "$(has_text "leave source-commit exactly as it is" "$argv")"
+    assert_eq "split doc: prompt gives no new source-commit" "no" "$(has_text "source-commit: ${new}" "$argv")"
+    assert_eq "split doc: prompt limits the update to the map" "yes" "$(has_text "update only the map in that file" "$argv")"
+    assert_eq "split doc: prompt still sets last-populated" "yes" "$(has_text "last-populated: $(date +%Y-%m-%d)" "$argv")"
+  done
+  return 0
+}
+
 test_prompt_and_arguments_carry_the_right_context() {
   local old new
   fx_new
@@ -1324,6 +1347,7 @@ test_a_real_pull_with_rebase_that_replays_a_local_commit_still_runs_the_hook
 test_a_claude_that_rejects_restricted_is_reported_as_such_with_its_version
 test_an_ordinary_failure_does_not_claim_restricted_was_rejected
 test_the_installed_claude_cli_still_lists_restricted
+test_a_split_doc_keeps_its_source_commit
 
 echo "--- $PASS passed, $FAIL failed ---"
 [[ "$FAIL" -eq 0 ]]

@@ -187,7 +187,7 @@ test_the_example_wiki_config_is_valid_json_with_the_keys_the_script_reads() {
 # The vault commands moved to version 4 with per-repo notes (see the design in docs/superpowers/specs).
 test_vault_command_templates_carry_the_expected_versions() {
   local pair n want v
-  for pair in vault-log:12 vault-context:8 vault-populate:5; do
+  for pair in vault-log:12 vault-context:9 vault-populate:6; do
     n="${pair%%:*}"; want="${pair##*:}"
     v="$(grep -o 'bedrock-template: [a-z-]*, version [0-9]*' "$TOOLS_DIR/command-templates/$n.md" | head -n1 | sed -E 's/.*version //')"
     assert_eq "$n.md is at version $want" "$want" "$v"
@@ -203,7 +203,7 @@ test_vault_commands_pre_approve_exactly_the_hook_command_they_run() {
   local pair name flag f cmd body_cmd shell n
   # Each pair is a command and the hook flag it runs. The template holds $HOME literally, for the
   # shell to expand when the command runs, so it is escaped here to stay literal.
-  for pair in vault-context:--behind vault-context:--context-behind vault-log:--behind vault-log:--doc-behind vault-log:--sizes; do
+  for pair in vault-context:--behind vault-context:--context-behind vault-log:--behind vault-log:--doc-behind vault-log:--sizes vault-populate:--sizes; do
     name="${pair%%:*}"; flag="${pair##*:}"
     f="$TOOLS_DIR/command-templates/$name.md"
     cmd="bash \"\$HOME/.claude/hook-templates/session-start-vault-context.sh\" $flag"
@@ -236,6 +236,19 @@ test_vault_populate_documents_context_only_and_the_documented_repo_exception() {
   assert_eq "the steps say what --context-only skips and writes" "yes" "$(grep -qF 'skip steps 4 and 5, read nothing from the repo, write only `context.md`' "$f" && echo yes || echo no)"
   assert_eq "--context-only still goes through step 7, the re-read and the rule against secrets" "yes" "$(grep -qF 'apply step 7 to it in full' "$f" && echo yes || echo no)"
   assert_eq "a vault-looking repo with its own doc is let through" "yes" "$(grep -qF 'unless the repo already has a doc at `reposPath`' "$f" && echo yes || echo no)"
+  return 0
+}
+
+# Splitting a large repo doc is prompt text too. These are the words its safety rests on: nothing is
+# split without a yes, no page is overwritten unless it is one of ours, and the stamp goes last.
+test_vault_populate_prunes_and_splits_a_large_doc_safely() {
+  local f="$TOOLS_DIR/command-templates/vault-populate.md" words
+  for words in 'how the system works now' 'keep every one' 'if you cannot show it, keep it' 'word for word to a `history.md` page' 'tags: [repo-page, <repo name>]' \
+    '## Pages' 'Never write an existing file that lacks the `repo-page` tag' 'wait for a yes' \
+    'Write the pages first and the doc last' 'read and write only those pages and the doc'; do
+    assert_eq "/vault-populate says: $words" "yes" "$(grep -qF -- "$words" "$f" && echo yes || echo no)"
+  done
+  assert_eq "a topic search opens only the matching page" "yes" "$(grep -qF 'only the page that covers the topic' "$TOOLS_DIR/command-templates/vault-context.md" && echo yes || echo no)"
   return 0
 }
 
@@ -458,6 +471,7 @@ test_the_open_item_limit_is_the_same_in_the_hook_and_the_templates
 test_vault_command_templates_stay_under_their_line_ceilings
 test_vault_log_note_template_starts_with_the_handoff
 test_vault_populate_documents_context_only_and_the_documented_repo_exception
+test_vault_populate_prunes_and_splits_a_large_doc_safely
 test_the_vault_claude_md_describes_format_2
 test_test_scripts_avoid_bash_4_only_features
 test_test_scripts_avoid_gnu_only_commands_without_a_fallback

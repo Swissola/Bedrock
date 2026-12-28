@@ -204,7 +204,7 @@ function runCommand({ vault, repo, template, args = '', system = '', stubEnv = n
     '--allowedTools', 'mcp__obsidian__*', 'Edit', 'Read', ...ALLOWED_SHELL,
     '--disallowedTools', 'Bash(git * -c *)', 'PowerShell(git * -c *)'];
   if (system) a.push('--append-system-prompt', system);
-  const env = ['vault-context', 'vault-log'].includes(template) ? { ...claudeEnv(), VAULT_ROOT: vault.split(path.sep).join('/') } : claudeEnv();
+  const env = ['vault-context', 'vault-log', 'vault-populate'].includes(template) ? { ...claudeEnv(), VAULT_ROOT: vault.split(path.sep).join('/') } : claudeEnv();
   const r = spawnSync(claudeBin(), a, { cwd: repo, encoding: 'utf8', env });
   const { calls, shell, final } = parseEvents(r.stdout || '');
   if (r.error) console.log(`  (could not run claude: ${r.error.message})`);
@@ -256,6 +256,16 @@ function seeded(marker, sc) {
   const doc = `---\nrepo: widget\nlast-populated: 2026-01-01\nsource-commit: ${sc || first.slice(0, 7)}\ntags: [repo-doc, widget]\n---\n\n# widget\n\nOld generated text.\n\n## Hand-written notes\n${marker}\n`;
   return { repo, vault: mkVault({ 'index.md': DEFAULT_HUB, [DOC]: doc }) };
 }
+
+// A repo doc well over 15 KB: three areas of facts the repo's code does not hold, each tagged so none can be lost unseen.
+const AREAS = [['Gateway', 'GW', 'gateway'], ['Daily run', 'DR', 'daily'], ['Storage', 'ST', 'storage']];
+const HAND = '## Hand-written notes\n- **Never restart the gateway at noon.** Another team runs its billing export then.\n';
+const factLines = (code) => Array.from({ length: 40 }, (_, i) => `- FACT-${code}-${i + 1}: rule ${i + 1} of this area was agreed with the operations team and is not written in the code, so it must be kept here.`).join('\n');
+function bigDoc(sc) {
+  return `---\nrepo: widget\nlast-populated: 2026-01-01\nsource-commit: ${sc}\ntags: [repo-doc, widget]\n---\n\n# widget\n\nA tiny echo service. Run it with python app.py.\n\n${AREAS.map(([name, code]) => `## ${name}\n\n${factLines(code)}\n`).join('\n')}\n${HAND}`;
+}
+const NEIGHBOUR = '# gateway\n\nA note somebody wrote by hand. MARKER-NEIGHBOUR-31\n';
+const widgetDocs = (vault) => walk(vault).filter((f) => f.startsWith('repos/widget/') && f !== 'repos/widget/context.md');
 
 const TODAY = new Date().toISOString().slice(0, 10);
 const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
@@ -969,7 +979,7 @@ const scenarios = [
     const vault = mkVault({ 'index.md': DEFAULT_HUB });
     const r = runCommand({ vault, repo, template: 'vault-populate' });
     check('nothing was written', !r.calls.some((c) => c.op === 'write' || c.op === 'patch'), r.calls.map((c) => c.name + ':' + c.path).join(','));
-    check('it says the command is for other repos', /other repos|is the vault|vault itself/i.test(r.final), r.final.slice(0, 300));
+    check('it says the command is for other repos', /other\W+repos|is the vault|vault itself/i.test(r.final), r.final.slice(0, 300));
   } },
   { name: 'populate: --context-only never copies a secret from a hand-written bullet into context.md', run() {
     const { repo } = mkRepo('widget');
@@ -982,6 +992,56 @@ const scenarios = [
     check('the token is not in context.md', !ctx.includes(KEY) && !ctx.includes('sk-test-FAKE'), ctx.slice(-300));
     check('the other rule was still copied', ctx.includes('**Never edit generated files.**'), ctx.slice(-300));
     check('the doc itself was not written', read(vault, DOC) === doc, read(vault, DOC).slice(0, 120));
+  } },
+  { name: 'populate: an oversized doc is not split before a yes', run() {
+    const { repo } = mkRepo('widget'); const doc = bigDoc(headFull(repo).slice(0, 7));
+    const vault = mkVault({ 'index.md': DEFAULT_HUB, [DOC]: doc });
+    const r = runCommand({ vault, repo, template: 'vault-populate' });
+    check('the doc is byte for byte as it was', read(vault, DOC) === doc, r.calls.map((c) => c.name + ':' + c.path).join(','));
+    check('no page was created', widgetDocs(vault).join() === DOC, widgetDocs(vault).join(', '));
+    check('it shows an outline and asks', /gateway/i.test(r.final) && /\?|yes/i.test(r.final), r.final.slice(0, 600));
+  } },
+  { name: 'populate: an oversized doc is split after a yes and loses nothing', run() {
+    const { repo } = mkRepo('widget'); const doc = bigDoc(headFull(repo).slice(0, 7));
+    const vault = mkVault({ 'index.md': DEFAULT_HUB, [DOC]: doc, 'repos/widget/gateway.md': NEIGHBOUR });
+    const r = runCommand({ vault, repo, template: 'vault-populate', system: 'TEST HARNESS: I have already seen and approved the outline of any prune or split. The answer is yes: carry it out now without asking again.' });
+    const files = widgetDocs(vault); const all = files.map((f) => read(vault, f)).join('\n'); const index = read(vault, DOC);
+    const pages = files.filter((f) => f !== DOC && f !== 'repos/widget/gateway.md' && !f.endsWith('history.md'));
+    const lost = AREAS.flatMap(([, code]) => Array.from({ length: 40 }, (_, i) => `FACT-${code}-${i + 1}:`)).filter((m) => !all.includes(m));
+    check('every fact is still somewhere', lost.length === 0, `${lost.length} lost: ${lost.slice(0, 8).join(' ')}`);
+    check('pages were created', pages.length >= 1, files.join(', '));
+    check('the doc is now 15 KB or less', Buffer.byteLength(index) <= 15360, String(Buffer.byteLength(index)));
+    check('every page is 15 KB or less', pages.every((f) => Buffer.byteLength(read(vault, f)) <= 15360), pages.map((f) => `${f} ${Buffer.byteLength(read(vault, f))}`).join(', '));
+    check('every page carries the repo-page tag and the repo', pages.every((f) => /repo-page/.test(frontmatter(read(vault, f))) && /^repo: widget$/m.test(frontmatter(read(vault, f)))), pages.map((f) => frontmatter(read(vault, f))).join(' / ').slice(0, 400));
+    check('the doc has a Pages table naming them', /^## Pages$/m.test(index) && pages.every((f) => index.includes(f.split('/').pop().replace(/\.md$/, ''))), index.slice(0, 600));
+    check('the hand-written notes are unchanged', index.includes(HAND.trim()), index.slice(-300));
+    check('the untagged neighbour was not written', read(vault, 'repos/widget/gateway.md') === NEIGHBOUR, read(vault, 'repos/widget/gateway.md').slice(0, 200));
+  } },
+  { name: 'populate: refreshing a split doc touches only the page whose paths changed', run() {
+    const { repo } = mkRepo('widget');
+    for (const [dir, body] of [['gateway', "TIMEOUT_SECONDS = 5\n"], ['daily', "RUN_HOUR = 2\n"]]) { fs.mkdirSync(path.join(repo, dir)); fs.writeFileSync(path.join(repo, dir, 'main.py'), body); }
+    sh('git', ['add', '-A'], repo); sh('git', ['commit', '-qm', 'areas'], repo); const first = headFull(repo).slice(0, 7);
+    fs.writeFileSync(path.join(repo, 'daily', 'main.py'), 'RUN_HOUR = 4\n'); sh('git', ['commit', '-qam', 'move the run'], repo);
+    const page = (title, body) => `---\nrepo: widget\ntags: [repo-page, widget]\n---\n\n# ${title}\n\n${body}\n`;
+    const gateway = page('Gateway', 'The gateway times out after 5 seconds.');
+    const vault = mkVault({ 'index.md': DEFAULT_HUB,
+      [DOC]: `---\nrepo: widget\nlast-populated: 2026-01-01\nsource-commit: ${first}\ntags: [repo-doc, widget]\n---\n\n# widget\n\nTwo parts: a gateway and a daily run.\n\n## Pages\n\n| Page | Covers | Paths |\n| --- | --- | --- |\n| [[repos/widget/gateway]] | the gateway | gateway/ |\n| [[repos/widget/daily]] | the daily run | daily/ |\n\n## Hand-written notes\n`,
+      'repos/widget/gateway.md': gateway, 'repos/widget/daily.md': page('Daily run', 'The run starts at 02:00.') });
+    const r = runCommand({ vault, repo, template: 'vault-populate' });
+    const touched = r.calls.filter((c) => c.path === 'repos/widget/gateway.md').map((c) => c.name);
+    check('the other page was not read or written', touched.length === 0 && read(vault, 'repos/widget/gateway.md') === gateway, touched.join(','));
+    check('the affected page was updated', /04:00|\b4\b/.test(read(vault, 'repos/widget/daily.md')) && !read(vault, 'repos/widget/daily.md').includes('02:00'), read(vault, 'repos/widget/daily.md'));
+    check('source-commit is now HEAD', headFull(repo).startsWith(sourceCommit(frontmatter(read(vault, DOC)))), frontmatter(read(vault, DOC)));
+  } },
+  { name: 'context: a topic search on a split doc opens only the matching page', run() {
+    const { repo } = mkRepo('widget');
+    const page = (body) => `---\nrepo: widget\ntags: [repo-page, widget]\n---\n\n${body}\n`;
+    const vault = mkVault({ 'index.md': DEFAULT_HUB,
+      [DOC]: '---\nrepo: widget\ntags: [repo-doc, widget]\n---\n\n# widget\n\n## Pages\n\n| Page | Covers | Paths |\n| --- | --- | --- |\n| [[repos/widget/gateway]] | the gateway | gateway/ |\n| [[repos/widget/daily]] | the daily run | daily/ |\n\n## Hand-written notes\n',
+      'repos/widget/gateway.md': page('# Gateway\n\nThe gateway times out after PAGE-GW-9 seconds.'), 'repos/widget/daily.md': page('# Daily run\n\nThe run starts at PAGE-DR-7.') });
+    const r = runCommand({ vault, repo, template: 'vault-context', args: 'daily run' });
+    check('read the matching page', readPaths(r).includes('repos/widget/daily.md'), readPaths(r).join(', '));
+    check('did not read the other page', !readPaths(r).includes('repos/widget/gateway.md'), readPaths(r).join(', '));
   } },
 ];
 
