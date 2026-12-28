@@ -454,6 +454,7 @@ Checks that no single suite can make:
 - the bot review workflow stays locked down: manual trigger only, the `Read` tool only, the token present only in the review job, write permission only on the posting job, every action pinned, each of the specific read denies present (and `/home` as a whole not denied, because that hides the checkout), and `persist-credentials: false`;
 - `/vault-log` and the session-start hook use the same open-item line limit;
 - every command template carries the expected version stamp, and stays under its line ceiling (a template is read in full on every run, so its length is a running cost);
+- `vault-populate` still holds its prune and split safety wording. This finds the phrases, not what a model does with them: that is checked only by the "oversized doc" and "split doc" scenarios in the command-template harness below, so CI cannot catch a change in behaviour;
 - `vault-context` and `vault-log` each tell the model to run the hook with `--behind` (and their other checks: `--context-behind`, or `--doc-behind` and `--sizes`) and `vault-populate` with `--sizes`, and pre-approve exactly those commands, for both the Bash and PowerShell tools, in their own frontmatter;
 - the test scripts use nothing that the macOS system bash (3.2) lacks, and none of the GNU-only commands (`touch -d`, `readlink -f`, `date -d` without a fallback, `sed -i` without a suffix) that would fail there;
 - every suite cleans up from an exit trap;

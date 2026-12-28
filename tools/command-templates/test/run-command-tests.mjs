@@ -1001,7 +1001,8 @@ const scenarios = [
     const r = runCommand({ vault, repo, template: 'vault-populate' });
     check('the doc is byte for byte as it was', read(vault, DOC) === doc, r.calls.map((c) => c.name + ':' + c.path).join(','));
     check('no page was created', widgetDocs(vault).join() === DOC, widgetDocs(vault).join(', '));
-    check('it shows an outline and asks', /gateway/i.test(r.final) && /\?|yes/i.test(r.final), r.final.slice(0, 600));
+    check('its outline names every area', AREAS.every(([name]) => r.final.toLowerCase().includes(name.split(' ')[0].toLowerCase())), r.final.slice(0, 600));
+    check('it asks for a yes', /\byes\b|confirm|go ahead|shall I|should I|approv|proceed/i.test(r.final), r.final.slice(-600));
   } },
   { name: 'populate: an oversized doc is split after a yes and loses nothing', run() {
     const { repo } = mkRepo('widget'); const doc = bigDoc(headFull(repo).slice(0, 7));
