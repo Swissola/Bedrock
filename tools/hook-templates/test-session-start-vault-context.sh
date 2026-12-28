@@ -2158,6 +2158,19 @@ test_doc_behind_flag_never_passes_odd_text_to_git() {
   return 0
 }
 
+# A hash that reads as a number (1234567, 12e4567) is quoted by whatever writes the frontmatter.
+test_doc_behind_flag_reads_a_quoted_source_commit() {
+  local repo vault sha quote
+  for quote in '"' "'"; do
+    read -r repo vault <<< "$(doc_fixture none)"
+    sha=$(git -C "$repo" rev-parse --short HEAD)
+    printf -- '---\nrepo: widget\nsource-commit: %s%s%s\n---\n' "$quote" "$sha" "$quote" > "$vault/repos/widget/index.md"
+    set_doc_threshold "$vault" 2; two_commits_one_file "$repo"
+    assert_contains "a source-commit in $quote quotes still counts" "Repo doc: 2 commits" "$(run_doc_behind "$repo" "$vault")"
+  done
+  return 0
+}
+
 test_doc_behind_flag_needs_a_repo_doc_and_a_git_repo() {
   local repo vault out plain
   read -r repo vault <<< "$(doc_fixture)"
@@ -2285,6 +2298,18 @@ test_context_behind_flag_is_silent_without_a_summary_or_a_git_repo_or_a_hash() {
   read -r repo vault <<< "$(ctx_fixture)"
   plain="$(fx_dir)/widget"; mkdir -p "$plain"
   assert_eq "not a git repo: nothing, no error" "" "$(run_context_behind "$plain" "$vault" CLAUDE_PROJECT_DIR="$plain")"
+  return 0
+}
+
+test_context_behind_flag_reads_a_quoted_source_commit() {
+  local repo vault sha quote
+  for quote in '"' "'"; do
+    read -r repo vault <<< "$(ctx_fixture none)"
+    sha=$(git -C "$repo" rev-parse --short HEAD)
+    printf -- '---\nrepo: widget\nsource-commit: %s%s%s\n---\n' "$quote" "$sha" "$quote" > "$vault/repos/widget/context.md"
+    add_commits "$repo" 10
+    assert_contains "a source-commit in $quote quotes still counts" "Repo summary: 10 commits behind" "$(run_context_behind "$repo" "$vault")"
+  done
   return 0
 }
 
@@ -2430,6 +2455,7 @@ test_doc_behind_flag_is_silent_when_the_doc_is_current
 test_doc_behind_flag_says_when_the_doc_has_no_source_commit
 test_doc_behind_flag_says_when_the_source_commit_is_not_in_this_repo
 test_doc_behind_flag_never_passes_odd_text_to_git
+test_doc_behind_flag_reads_a_quoted_source_commit
 test_doc_behind_flag_needs_a_repo_doc_and_a_git_repo
 test_doc_behind_flag_is_not_confused_with_a_session_source
 test_context_behind_flag_is_silent_below_the_default_of_ten
@@ -2439,6 +2465,7 @@ test_context_behind_flag_falls_back_to_ten_for_a_bad_setting
 test_context_behind_flag_says_when_there_is_no_source_commit
 test_context_behind_flag_says_when_the_source_commit_is_not_in_this_repo
 test_context_behind_flag_is_silent_without_a_summary_or_a_git_repo_or_a_hash
+test_context_behind_flag_reads_a_quoted_source_commit
 test_context_behind_flag_follows_the_repos_path
 test_remind_flag_prints_a_system_message_with_counts_only
 test_remind_flag_is_silent_below_the_threshold

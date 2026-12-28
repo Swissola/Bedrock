@@ -247,7 +247,8 @@ const usedOnly = (calls) => calls.every((c) => backend === 'rest-api' ? c.name.s
 const DOC = 'repos/widget/index.md';
 const headFull = (repo) => sh('git', ['rev-parse', 'HEAD'], repo).stdout.trim();
 const frontmatter = (t) => t.split('---')[1] || '';
-const sourceCommit = (f) => (f.match(/^source-commit: (\S+)$/m) || [])[1] || '';
+// A hash that reads as a number comes back quoted, so the quotes are not part of the value.
+const sourceCommit = (f) => (f.match(/^source-commit: (["']?)([^"'\s]+)\1$/m) || [])[2] || '';
 // A repo with a second commit, and a doc whose source-commit is the first one (or `sc` if given).
 function seeded(marker, sc) {
   const { repo } = mkRepo('widget'); const first = headFull(repo);
