@@ -1106,6 +1106,19 @@ STUB
   return $?
 }
 
+test_an_empty_or_damaged_seen_marker_still_shows_the_failures() {
+  local out bad
+  for bad in '' 'not-a-number'; do
+    fx_new
+    printf 'first failure line\n' > "$FX_LOG/FAILURES.log"
+    printf '%s' "$bad" > "$FX_LOG/.failures-seen"
+    out=$( cd "$FX_REPO" && env PATH="$FX_BIN:$PATH" VAULT_ROOT="$FX_VAULT" HOOK_LOG_DIR="$FX_LOG" bash "$HOOK_SCRIPT" 2>&1 )
+    assert_eq "marker '$bad': the failure is shown" "yes" "$(printf '%s' "$out" | grep -qF 'first failure line' && echo yes || echo no)"
+    assert_eq "marker '$bad': no shell error" "no" "$(printf '%s' "$out" | grep -qE 'integer|syntax|unbound' && echo yes || echo no)"
+  done
+  return 0
+}
+
 test_unacknowledged_failures_are_surfaced_once_then_only_new_ones() {
   local out
   fx_new
@@ -1379,6 +1392,7 @@ test_a_real_pull_with_rebase_that_replays_a_local_commit_still_runs_the_hook
 test_a_claude_that_rejects_restricted_is_reported_as_such_with_its_version
 test_an_ordinary_failure_does_not_claim_restricted_was_rejected
 test_the_installed_claude_cli_still_lists_restricted
+test_an_empty_or_damaged_seen_marker_still_shows_the_failures
 test_a_split_doc_keeps_its_source_commit
 test_source_commit_stays_when_the_doc_did_not_cover_the_start_of_the_pull
 

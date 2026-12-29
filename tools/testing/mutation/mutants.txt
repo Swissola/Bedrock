@@ -158,6 +158,7 @@ post-merge@@pm26@@tools/hook-templates/post-merge@@s/npmrc|//@@.npmrc files reac
 post-merge@@pm27@@tools/hook-templates/post-merge@@s/grep -qx '## Pages \*'/false/@@a split doc has its source-commit moved on, marking unread pages as current
 post-merge@@pm28@@tools/hook-templates/post-merge@@s/^        covered=1$/        covered=0/@@a doc current at the start of the pull never has source-commit moved on
 post-merge@@pm29@@tools/hook-templates/post-merge@@s/^    covered=0$/    covered=1/@@source-commit is moved on past commits the run never read
+post-merge@@pm30@@tools/hook-templates/post-merge@@/seen_lines=0 ;; \*)/d@@an empty or damaged seen marker hides the recorded failures
 pre-commit@@pc8@@tools/hook-templates/pre-commit@@s/-ne 1 \]\]/-ne 99 ]]/@@a real finding (exit 1) is reported as a scanner failure
 pre-commit@@pc9@@tools/hook-templates/pre-commit@@s/^        exit 1$/        exit 0/@@strict mode no longer blocks when the scanner itself failed
 session-start-vault-context@@cx31@@tools/hook-templates/session-start-vault-context@@s/POINTER_MAX_ITEMS:-3/POINTER_MAX_ITEMS:-9/@@the pointer lists nine open items, not three
