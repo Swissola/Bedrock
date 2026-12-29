@@ -131,7 +131,7 @@ An item stays in `## Open` until a session finishes or drops it. The file keeps 
 - It asks you about partly touched ones, and about anything open longer than `staleOpenItemDays` (30 by default). Such an item is called **stale**.
 - It never edits another person's file. If one of their items looks done, it reports it with the evidence and leaves the edit to them.
 - If a Syncthing conflict copy sits beside your file, or it holds merge markers, it does not write the file: the note is still written, and the report says so. Resolve the conflict, then log again.
-- With `appendRule: exact-path` it does not list your notes folder: it asks the installed hook (`--conflicts`) about conflicted files and reads only the path it is about to write. If the hook gives no answer for that folder, it lists as before.
+- It does not list your notes folder: one call to the installed hook (`--checks`) answers for conflicted files and names today's notes, and it reads only the file it is about to write. If the hook gives no answer for that folder, it lists it.
 - It says when the repo summary has fallen behind the code, and offers `/vault-populate`.
 
 ### Coming back to the same repo the same day

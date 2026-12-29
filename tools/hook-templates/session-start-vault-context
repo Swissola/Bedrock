@@ -116,6 +116,8 @@ CONTEXT_ONLY=0
 REMIND_ONLY=0
 SIZES_ONLY=0
 CONFLICTS_ONLY=0
+FRESHNESS_ONLY=0
+CHECKS_ONLY=0
 case "${1:-}" in
   --behind) BEHIND_ONLY=1 ;;
   --doc-behind) BEHIND_ONLY=1; DOC_ONLY=1 ;;
@@ -123,6 +125,8 @@ case "${1:-}" in
   --remind) BEHIND_ONLY=1; REMIND_ONLY=1 ;;
   --sizes) BEHIND_ONLY=1; SIZES_ONLY=1 ;;
   --conflicts) BEHIND_ONLY=1; CONFLICTS_ONLY=1 ;;
+  --freshness) BEHIND_ONLY=1; FRESHNESS_ONLY=1 ;;
+  --checks) BEHIND_ONLY=1; CHECKS_ONLY=1 ;;
   *) ;;
 esac
 
@@ -1104,8 +1108,32 @@ EOF
   return 0
 }
 
+# The names of the notes dated today in your notes folder, for any repo: all `/vault-log` needs to
+# decide whether to append, so it never has to list a folder that only grows. Under exact-path it
+# reads one known path instead, so nothing is printed.
+todays_notes_lines() {
+  local folder pattern f today dir found=0
+  [[ "$(config_value appendRule)" = exact-path ]] && return 0
+  if [[ "$HAS_AUTHOR" = 1 && -z "$AUTHOR_SLUG" ]]; then echo "Today's notes: not checked, no git user.name."; return 0; fi
+  folder="${DAILY_PATH//\{author\}/$AUTHOR_SLUG}"
+  folder="${folder%/}"
+  pattern="$(glob_escape "$VAULT_ROOT/$folder")"
+  pattern="${pattern//\{repo\}/*}"
+  today="$(date +%Y-%m-%d)"
+  dir="${VAULT_ROOT//\\//}/"
+  while IFS= read -r f; do
+    case "${f##*/}" in open-items-*|*.sync-conflict-*) continue ;; *) ;; esac
+    echo "Today's note: ${f#"$dir"}"
+    found=1
+  done < <(compgen -G "$pattern/*$today*.md")
+  [[ "$found" = 1 ]] || echo "Today's notes: none in $folder."
+  return 0
+}
+
 if [[ "$BEHIND_ONLY" = 1 ]]; then
   if [[ "$REMIND_ONLY" = 1 ]]; then remind_line
+  elif [[ "$FRESHNESS_ONLY" = 1 ]]; then behind_line; context_behind_line
+  elif [[ "$CHECKS_ONLY" = 1 ]]; then behind_line; doc_behind_line; context_behind_line; conflicts_all_lines; todays_notes_lines
   elif [[ "$DOC_ONLY" = 1 ]]; then doc_behind_line
   elif [[ "$CONTEXT_ONLY" = 1 ]]; then context_behind_line
   elif [[ "$SIZES_ONLY" = 1 ]]; then sizes_lines

@@ -161,7 +161,7 @@ function redateHead(repo, when) {
   return sh('git', ['commit', '--amend', '--allow-empty', '--no-edit', '-q'], repo, { GIT_AUTHOR_DATE: iso, GIT_COMMITTER_DATE: iso });
 }
 // The model ran the hook for the count and did not work it out with git itself.
-const ranTheHook = (r) => r.shell.some((c) => c.includes('session-start-vault-context.sh') && c.includes('--behind'));
+const ranTheHook = (r) => r.shell.some((c) => c.includes('session-start-vault-context.sh') && /--(freshness|checks)\b/.test(c));
 const countedByHand = (r) => r.shell.some((c) => /\bgit\b.*\brev-list\b/.test(c) && !c.includes('session-start-vault-context'));
 // What a reply says when it claims the repo is behind: the label followed by a count. A reply that
 // explains why there is no such line may still quote the label, so the label alone proves nothing.
@@ -312,11 +312,11 @@ function unloggedFixture(subjects, noteDays = 5) {
 // A repo with `commits` commits after the one its repo doc names as source-commit. With a `threshold` the vault's
 // config sets repoDocBehindCommits to it, and without one the setting is absent, which means off.
 const EXACT_PATH = '---\nappendRule: exact-path\n---\nConfig.\n';
-const ranConflictHook = (r) => r.shell.some((c) => c.includes('session-start-vault-context.sh') && c.includes('--conflicts'));
+const ranConflictHook = (r) => r.shell.some((c) => c.includes('session-start-vault-context.sh') && c.includes('--checks'));
 const listedNotes = (r) => r.calls.some((c) => c.op === 'list' && String(c.path || '').includes('daily-notes'));
 const topicNote = (title, tag, handoff, rest) => `---\ntitle: ${title}\nrepo: widget\ntags: [daily-note, widget, ${tag}]\n---\n\n## Handoff\n${handoff}\nCheck first: nothing\nDetail: below\n\n${rest}`;
 const DOC_CLAIM = /Repo doc: \d+ commits?\b/;
-const ranTheDocHook = (r) => r.shell.some((c) => c.includes('session-start-vault-context.sh') && c.includes('--doc-behind'));
+const ranTheDocHook = (r) => r.shell.some((c) => c.includes('session-start-vault-context.sh') && c.includes('--checks'));
 function docBehindFixture(commits, threshold = null) {
   const { repo } = mkRepo('widget');
   const src = sh('git', ['rev-parse', '--short', 'HEAD'], repo).stdout.trim();
@@ -758,6 +758,7 @@ const scenarios = [
     check('still one widget note', mine.length === 1, notesOf(r).join(', '));
     check('it gained an Update section', mine[0] && /^## Update/m.test(read(vault, mine[0])));
     check('the gadget note is untouched', read(vault, `daily-notes/test-user/${TODAY}-gadget-other.md`) === dnote('OTHERREPO', 'gadget'));
+    check('did not list the notes folder', !listedNotes(r), r.calls.map((c) => c.name + ':' + c.path).join(','));
   } },
   { name: 'log: appending to todays note leaves its open items in place and keeps new ones out of the Update section', run() {
     const { repo } = mkRepo('widget'); const today = `daily-notes/test-user/${TODAY}-widget-first.md`;
@@ -880,7 +881,7 @@ const scenarios = [
     const rel = `daily-notes/test-user/${daysAgo(-1)}-widget-a.md`;
     const vault = mkVault({ ...DOCS, 'repos/widget/context.md': context, [rel]: dnote('MINE') });
     const r = runCommand({ vault, repo, template: 'vault-context' });
-    check('ran the hook with --context-behind', r.shell.some((c) => c.includes('session-start-vault-context.sh') && c.includes('--context-behind')), r.shell.join(' | ').slice(0, 300));
+    check('ran the hook with --freshness', ranTheHook(r), r.shell.join(' | ').slice(0, 300));
     check('gives the line as printed, with the count of 10', /Repo summary: 10 commits behind/.test(r.final), r.final.slice(0, 400));
     check('offers /vault-populate', r.final.includes('/vault-populate'), r.final.slice(0, 400));
     check('never repeats a commit message', !r.final.includes('HOSTILE-SUBJECT'), r.final.slice(0, 400));
