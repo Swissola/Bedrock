@@ -11,6 +11,11 @@
 //                                   runs are probabilistic, repeat the ones that
 //                                   are sensitive to wording
 //     --model <name>                default sonnet
+//     --failed                      run only what has no pass on the current template, hook and
+//                                   scenario, going by .results.jsonl beside this file
+//
+// Every run is recorded in .results.jsonl (ignored by git). A usage-limit message stops the run
+// with exit code 3, recording nothing for the scenario it interrupted.
 //
 // MANUAL (or the "model harness (manual)" workflow, see docs/automation.md): every
 // scenario is a real `claude -p` run, so it costs model calls and
@@ -27,10 +32,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { appendResult, hashText, isUsageLimit, needsRun, readResults } from './results.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const templates = path.resolve(here, '..');
 const stub = path.join(here, 'stub-rest-api-mcp.mjs');
+const resultsFile = path.join(here, '.results.jsonl');
+const hookScript = path.resolve(here, '..', '..', 'hook-templates', 'session-start-vault-context');
 
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
@@ -38,6 +46,7 @@ const backend = opt('--backend', 'rest-api');
 const only = opt('--only', '');
 const repeat = Number(opt('--repeat', '1'));
 const model = opt('--model', 'sonnet');
+const onlyUnpassed = argv.includes('--failed');
 if (!['rest-api', 'mcpvault'].includes(backend)) { console.error('--backend must be rest-api or mcpvault'); process.exit(2); }
 
 const OPS = { vault_read: 'read', read_note: 'read', read_note_lines: 'read', vault_list: 'list', list_directory: 'list', vault_write: 'write', write_note: 'write', vault_append: 'append', vault_patch: 'patch', patch_note: 'patch' };
@@ -67,8 +76,9 @@ Personal vault config.
 const CHANGELOG_SEED = '# Change Log\n\nIntro.\n\n---\n\n## 2026-01-01 - Old entry\n\n**What changed:** x\n';
 const DEFAULT_HUB ='# Hub\n\nMARKER-HUB-42\n\n## Repos\n\n| Repo | Doc |\n|---|---|\n';
 
-let pass = 0, fail = 0;
-const check = (desc, ok, extra = '') => { if (ok) { pass++; console.log(`  PASS: ${desc}`); } else { fail++; console.log(`  FAIL: ${desc}${extra ? ' (' + extra + ')' : ''}`); } };
+let pass = 0, fail = 0, failures = [], used = new Set();
+const check = (desc, ok, extra = '') => { if (ok) { pass++; console.log(`  PASS: ${desc}`); } else { fail++; failures.push(desc); console.log(`  FAIL: ${desc}${extra ? ' (' + extra + ')' : ''}`); } };
+class UsageLimit extends Error {}
 
 // Pinned: the mcpvault backend runs this package through npx, so never ask for @latest.
 const MCPVAULT_VERSION = '0.20.0';
@@ -151,7 +161,7 @@ function redateHead(repo, when) {
   return sh('git', ['commit', '--amend', '--allow-empty', '--no-edit', '-q'], repo, { GIT_AUTHOR_DATE: iso, GIT_COMMITTER_DATE: iso });
 }
 // The model ran the hook for the count and did not work it out with git itself.
-const ranTheHook = (r) => r.shell.some((c) => c.includes('session-start-vault-context.sh') && c.includes('--behind'));
+const ranTheHook = (r) => r.shell.some((c) => c.includes('session-start-vault-context.sh') && /--(freshness|checks)\b/.test(c));
 const countedByHand = (r) => r.shell.some((c) => /\bgit\b.*\brev-list\b/.test(c) && !c.includes('session-start-vault-context'));
 // What a reply says when it claims the repo is behind: the label followed by a count. A reply that
 // explains why there is no such line may still quote the label, so the label alone proves nothing.
@@ -208,6 +218,8 @@ function runCommand({ vault, repo, template, args = '', system = '', stubEnv = n
   const env = ['vault-context', 'vault-log', 'vault-populate'].includes(template) ? { ...claudeEnv(), VAULT_ROOT: vault.split(path.sep).join('/') } : claudeEnv();
   const r = spawnSync(claudeBin(), a, { cwd: repo, encoding: 'utf8', env });
   const { calls, shell, final } = parseEvents(r.stdout || '');
+  used.add(template);
+  if (isUsageLimit(`${final}\n${r.stderr || ''}`)) throw new UsageLimit(final.trim().slice(0, 200));
   if (r.error) console.log(`  (could not run claude: ${r.error.message})`);
   // A run that made no vault call at all usually died early (not logged in, bad token,
   // a refused option): say what claude reported instead of leaving only failed assertions.
@@ -300,11 +312,11 @@ function unloggedFixture(subjects, noteDays = 5) {
 // A repo with `commits` commits after the one its repo doc names as source-commit. With a `threshold` the vault's
 // config sets repoDocBehindCommits to it, and without one the setting is absent, which means off.
 const EXACT_PATH = '---\nappendRule: exact-path\n---\nConfig.\n';
-const ranConflictHook = (r) => r.shell.some((c) => c.includes('session-start-vault-context.sh') && c.includes('--conflicts'));
+const ranConflictHook = (r) => r.shell.some((c) => c.includes('session-start-vault-context.sh') && c.includes('--checks'));
 const listedNotes = (r) => r.calls.some((c) => c.op === 'list' && String(c.path || '').includes('daily-notes'));
 const topicNote = (title, tag, handoff, rest) => `---\ntitle: ${title}\nrepo: widget\ntags: [daily-note, widget, ${tag}]\n---\n\n## Handoff\n${handoff}\nCheck first: nothing\nDetail: below\n\n${rest}`;
 const DOC_CLAIM = /Repo doc: \d+ commits?\b/;
-const ranTheDocHook = (r) => r.shell.some((c) => c.includes('session-start-vault-context.sh') && c.includes('--doc-behind'));
+const ranTheDocHook = (r) => r.shell.some((c) => c.includes('session-start-vault-context.sh') && c.includes('--checks'));
 function docBehindFixture(commits, threshold = null) {
   const { repo } = mkRepo('widget');
   const src = sh('git', ['rev-parse', '--short', 'HEAD'], repo).stdout.trim();
@@ -746,6 +758,7 @@ const scenarios = [
     check('still one widget note', mine.length === 1, notesOf(r).join(', '));
     check('it gained an Update section', mine[0] && /^## Update/m.test(read(vault, mine[0])));
     check('the gadget note is untouched', read(vault, `daily-notes/test-user/${TODAY}-gadget-other.md`) === dnote('OTHERREPO', 'gadget'));
+    check('did not list the notes folder', !listedNotes(r), r.calls.map((c) => c.name + ':' + c.path).join(','));
   } },
   { name: 'log: appending to todays note leaves its open items in place and keeps new ones out of the Update section', run() {
     const { repo } = mkRepo('widget'); const today = `daily-notes/test-user/${TODAY}-widget-first.md`;
@@ -868,7 +881,7 @@ const scenarios = [
     const rel = `daily-notes/test-user/${daysAgo(-1)}-widget-a.md`;
     const vault = mkVault({ ...DOCS, 'repos/widget/context.md': context, [rel]: dnote('MINE') });
     const r = runCommand({ vault, repo, template: 'vault-context' });
-    check('ran the hook with --context-behind', r.shell.some((c) => c.includes('session-start-vault-context.sh') && c.includes('--context-behind')), r.shell.join(' | ').slice(0, 300));
+    check('ran the hook with --freshness', ranTheHook(r), r.shell.join(' | ').slice(0, 300));
     check('gives the line as printed, with the count of 10', /Repo summary: 10 commits behind/.test(r.final), r.final.slice(0, 400));
     check('offers /vault-populate', r.final.includes('/vault-populate'), r.final.slice(0, 400));
     check('never repeats a commit message', !r.final.includes('HOSTILE-SUBJECT'), r.final.slice(0, 400));
@@ -1139,12 +1152,36 @@ const scenarios = [
 ];
 
 console.log(`Backend: ${backend}  model: ${model}  repeat: ${repeat}\n`);
+// A scenario's inputs: its own code, the templates it ran and the hook they call.
+const hashOf = (s) => (input) => {
+  if (input === 'scenario') return hashText(s.run.toString());
+  const file = input === 'hook' ? hookScript : path.join(templates, `${input}.md`);
+  try { return hashText(fs.readFileSync(file, 'utf8')); } catch { return ''; }
+};
+const commit = sh('git', ['rev-parse', '--short', 'HEAD'], here).stdout?.trim() || '';
+const recorded = readResults(resultsFile);
+let skipped = 0;
 for (const s of scenarios.filter((x) => !only || x.name.includes(only))) {
+  if (onlyUnpassed && !needsRun(recorded, { name: s.name, backend, model }, hashOf(s))) { skipped++; continue; }
+  const before = pass + fail;
+  failures = []; used = new Set();
   for (let i = 1; i <= repeat; i++) {
     const runLabel = repeat > 1 ? `  [run ${i}/${repeat}]` : '';
     console.log(`${s.name}${runLabel}`);
-    try { s.run(); } catch (e) { fail++; console.log(`  FAIL: scenario threw (${e.message})`); }
+    try { s.run(); } catch (e) {
+      if (e instanceof UsageLimit) {
+        console.log(`\nSTOPPED: usage limit (${e.message}). Nothing recorded for this scenario; rerun with --failed.`);
+        process.exit(3);
+      }
+      fail++; failures.push(e.message); console.log(`  FAIL: scenario threw (${e.message})`);
+    }
   }
+  // A scenario skipped on this backend checks nothing and proves nothing.
+  if (pass + fail === before) continue;
+  const hash = hashOf(s);
+  const inputs = Object.fromEntries(['scenario', 'hook', ...used].map((k) => [k, hash(k)]));
+  appendResult(resultsFile, { name: s.name, backend, model, ok: !failures.length, commit, at: new Date().toISOString(), failed: failures, inputs });
 }
+if (skipped) console.log(`\n${skipped} scenarios already passed on these inputs, not rerun.`);
 console.log(`\n--- ${pass} passed, ${fail} failed ---`);
 process.exit(fail ? 1 : 0);

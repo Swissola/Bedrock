@@ -116,6 +116,8 @@ CONTEXT_ONLY=0
 REMIND_ONLY=0
 SIZES_ONLY=0
 CONFLICTS_ONLY=0
+FRESHNESS_ONLY=0
+CHECKS_ONLY=0
 case "${1:-}" in
   --behind) BEHIND_ONLY=1 ;;
   --doc-behind) BEHIND_ONLY=1; DOC_ONLY=1 ;;
@@ -123,6 +125,8 @@ case "${1:-}" in
   --remind) BEHIND_ONLY=1; REMIND_ONLY=1 ;;
   --sizes) BEHIND_ONLY=1; SIZES_ONLY=1 ;;
   --conflicts) BEHIND_ONLY=1; CONFLICTS_ONLY=1 ;;
+  --freshness) BEHIND_ONLY=1; FRESHNESS_ONLY=1 ;;
+  --checks) BEHIND_ONLY=1; CHECKS_ONLY=1 ;;
   *) ;;
 esac
 
@@ -257,27 +261,44 @@ NAME_PATTERN="$(config_value filenamePattern)"
 REPO_FILTERED=0
 case "$NAME_PATTERN" in *"{repo}"*) REPO_FILTERED=1 ;; esac
 
-# The filename glob for notes about repo $1: the pattern with {repo} replaced by
-# that name, {date} a date-shaped glob (so `my-widget` is never read as `widget`)
-# and every other {placeholder} a wildcard. Glob characters in the
-# repo name itself are escaped so they match literally.
-glob_for() {
-  local repo_glob g
-  repo_glob="$(printf '%s' "$1" | sed 's/[][*?\\]/\\&/g')"
-  g="${NAME_PATTERN//\{repo\}/$repo_glob}"
-  g="${g//\{date\}/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]}"
-  g="$(printf '%s' "$g" | sed -E 's/\{[A-Za-z]+\}/*/g')"
-  printf '%s.md' "$g"
+# The filename glob for notes about a repo: the pattern with {repo} replaced by that name, {date}
+# a date-shaped glob (so `my-widget` is never read as `widget`) and every other {placeholder} a
+# wildcard. The placeholders are filled once, and only the repo name differs from repo to repo.
+GLOB_TEMPLATE=""
+build_glob_template() {
+  local t="${NAME_PATTERN//\{date\}/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]}" re='\{[A-Za-z]+\}' mark=$'\001'
+  t="${t//\{repo\}/$mark}"
+  while [[ "$t" =~ $re ]]; do t="${t//"${BASH_REMATCH[0]}"/*}"; done
+  GLOB_TEMPLATE="$t"
   return 0
 }
 
-# The names of the repos the vault documents, one per line, cased per
-# repoNameCase, plus this repo. Found by listing the entries under the part of
+# Sets GLOB for repo $1. Glob characters in the name are escaped so they match literally. No
+# subshell: this runs once for every repo the vault documents.
+glob_for() {
+  local name="$1" escaped="" c i rest="$GLOB_TEMPLATE" out="" mark=$'\001'
+  for ((i = 0; i < ${#name}; i++)); do
+    c="${name:i:1}"
+    case "$c" in '['|']'|'*'|'?'|\\) escaped="$escaped\\$c" ;; *) escaped="$escaped$c" ;; esac
+  done
+  while [[ "$rest" == *"$mark"* ]]; do
+    out="$out${rest%%"$mark"*}$escaped"
+    rest="${rest#*"$mark"}"
+  done
+  GLOB="$out$rest.md"
+  return 0
+}
+
+# The names of the repos the vault documents, one per line as they are written there,
+# plus this repo. Found by listing the entries under the part of
 # reposPath before {repo} and stripping the part after it. A reposPath with no
 # {repo} names one fixed doc, so there is nothing to list.
+repo_names_cased() {
+  if [[ "$REPO_CASE" == keep ]]; then known_repos; else known_repos | tr '[:upper:]' '[:lower:]'; fi
+  return 0
+}
 known_repos() {
-  local base after entry name keep=0
-  [[ "$REPO_CASE" == keep ]] && keep=1
+  local base after entry name
   if [[ "$REPOS_PATH" == *"{repo}"* ]]; then
     base="${REPOS_PATH%%\{repo\}*}"
     after="${REPOS_PATH#*\{repo\}}"
@@ -288,7 +309,7 @@ known_repos() {
         *) [[ -z "$after" || "$entry" == *"$after" ]] || continue; name="${entry%"$after"}" ;;
       esac
       [[ -n "$name" ]] || continue
-      if [[ "$keep" = 1 ]]; then printf '%s\n' "$name"; else printf '%s\n' "$name" | tr '[:upper:]' '[:lower:]'; fi
+      printf '%s\n' "$name"
     done
   fi
   printf '%s\n' "$REPO_NAME"
@@ -301,16 +322,22 @@ known_repos() {
 CURRENT_GLOB="*.md"
 LONGER_GLOBS=()
 ALL_GLOBS=()
-if [[ "$REPO_FILTERED" = 1 ]]; then
-  CURRENT_GLOB="$(glob_for "$REPO_NAME")"
+load_globs() {
+  local known
+  [[ "$REPO_FILTERED" = 1 ]] || return 0
+  build_glob_template
+  glob_for "$REPO_NAME"
+  CURRENT_GLOB="$GLOB"
   while IFS= read -r known; do
     [[ -n "$known" ]] || continue
-    ALL_GLOBS+=("$(glob_for "$known")")
+    glob_for "$known"
+    ALL_GLOBS+=("$GLOB")
     if [[ "$known" != "$REPO_NAME" && "$known" == "$REPO_NAME-"* ]]; then
-      LONGER_GLOBS+=("$(glob_for "$known")")
+      LONGER_GLOBS+=("$GLOB")
     fi
-  done < <(known_repos)
-fi
+  done < <(repo_names_cased)
+  return 0
+}
 
 # belongs_to_repo <filename>: exit 0 if the note is about this repo.
 belongs_to_repo() {
@@ -403,37 +430,40 @@ EOF
 
 # One line per contributor: "<date><TAB><mtime><TAB><path><TAB><contributor>".
 CANDIDATES=""
-if [ -d "$DAILY_DIR" ]; then
-  if [ "$HAS_AUTHOR" = 1 ]; then
-    while IFS= read -r dir; do
-      line="$(latest_in "$dir")"
-      [ -n "$line" ] && CANDIDATES="$CANDIDATES$line$TAB${dir##*/}
-"
-    done < <(find "$DAILY_DIR" -mindepth 1 -maxdepth 1 -type d ! -name '.*' 2>/dev/null)
-  else
-    line="$(latest_in "$DAILY_DIR")"
-    [ -n "$line" ] && CANDIDATES="$line$TAB
-"
-  fi
-fi
-
-# Most recent first: newest date, then newest modification time. Your own latest
-# note is always loaded, first; CONTEXT_MAX_CONTRIBUTORS then limits how many
-# OTHER contributors are loaded after it. TOTAL counts the others.
 SELECTED=""
 TOTAL=0
 ALL_SORTED=""
-if [[ -n "$CANDIDATES" ]]; then
-  ALL_SORTED="$(printf '%s' "$CANDIDATES" | sort -t "$TAB" -k1,1r -k2,2nr)"
-  MINE=""
-  OTHERS="$ALL_SORTED"
-  if [[ -n "$AUTHOR_SLUG" ]]; then
-    MINE="$(printf '%s\n' "$ALL_SORTED" | awk -F"$TAB" -v me="$AUTHOR_SLUG" '$4 == me')"
-    OTHERS="$(printf '%s\n' "$ALL_SORTED" | awk -F"$TAB" -v me="$AUTHOR_SLUG" '$4 != me')"
+load_candidates() {
+  if [ -d "$DAILY_DIR" ]; then
+    if [ "$HAS_AUTHOR" = 1 ]; then
+      while IFS= read -r dir; do
+        line="$(latest_in "$dir")"
+        [ -n "$line" ] && CANDIDATES="$CANDIDATES$line$TAB${dir##*/}
+"
+      done < <(find "$DAILY_DIR" -mindepth 1 -maxdepth 1 -type d ! -name '.*' 2>/dev/null)
+    else
+      line="$(latest_in "$DAILY_DIR")"
+      [ -n "$line" ] && CANDIDATES="$line$TAB
+"
+    fi
   fi
-  TOTAL="$(printf '%s\n' "$OTHERS" | grep -c . || true)"
-  SELECTED="$(printf '%s\n%s\n' "$MINE" "$(printf '%s\n' "$OTHERS" | head -n "$MAX_CONTRIBUTORS")" | grep . || true)"
-fi
+
+  # Most recent first: newest date, then newest modification time. Your own latest
+  # note is always loaded, first; CONTEXT_MAX_CONTRIBUTORS then limits how many
+  # OTHER contributors are loaded after it. TOTAL counts the others.
+  if [[ -n "$CANDIDATES" ]]; then
+    ALL_SORTED="$(printf '%s' "$CANDIDATES" | sort -t "$TAB" -k1,1r -k2,2nr)"
+    MINE=""
+    OTHERS="$ALL_SORTED"
+    if [[ -n "$AUTHOR_SLUG" ]]; then
+      MINE="$(printf '%s\n' "$ALL_SORTED" | awk -F"$TAB" -v me="$AUTHOR_SLUG" '$4 == me')"
+      OTHERS="$(printf '%s\n' "$ALL_SORTED" | awk -F"$TAB" -v me="$AUTHOR_SLUG" '$4 != me')"
+    fi
+    TOTAL="$(printf '%s\n' "$OTHERS" | grep -c . || true)"
+    SELECTED="$(printf '%s\n%s\n' "$MINE" "$(printf '%s\n' "$OTHERS" | head -n "$MAX_CONTRIBUTORS")" | grep . || true)"
+  fi
+  return 0
+}
 
 # --- older notes -------------------------------------------------------------
 
@@ -511,7 +541,14 @@ older_fallback() {
   done < <(printf '%s' "$tied" | sort -t "$TAB" -k1,1r -k2,2nr | head -n 5)
   return 0
 }
-if [[ "$REPO_FILTERED" = 1 && -z "$SELECTED" ]]; then older_fallback; fi
+
+# Listing the repos and scanning the notes is the slow part, and grows with the vault, so only the
+# modes that say something about notes do it.
+if [[ "$DOC_ONLY$CONTEXT_ONLY$SIZES_ONLY$CONFLICTS_ONLY" = 0000 ]]; then
+  load_globs
+  load_candidates
+  if [[ "$REPO_FILTERED" = 1 && -z "$SELECTED" ]]; then older_fallback; fi
+fi
 
 # --- output ------------------------------------------------------------------
 
@@ -1071,8 +1108,32 @@ EOF
   return 0
 }
 
+# The names of the notes dated today in your notes folder, for any repo: all `/vault-log` needs to
+# decide whether to append, so it never has to list a folder that only grows. Under exact-path it
+# reads one known path instead, so nothing is printed.
+todays_notes_lines() {
+  local folder pattern f today dir found=0
+  [[ "$(config_value appendRule)" = exact-path ]] && return 0
+  if [[ "$HAS_AUTHOR" = 1 && -z "$AUTHOR_SLUG" ]]; then echo "Today's notes: not checked, no git user.name."; return 0; fi
+  folder="${DAILY_PATH//\{author\}/$AUTHOR_SLUG}"
+  folder="${folder%/}"
+  pattern="$(glob_escape "$VAULT_ROOT/$folder")"
+  pattern="${pattern//\{repo\}/*}"
+  today="$(date +%Y-%m-%d)"
+  dir="${VAULT_ROOT//\\//}/"
+  while IFS= read -r f; do
+    case "${f##*/}" in open-items-*|*.sync-conflict-*) continue ;; *) ;; esac
+    echo "Today's note: ${f#"$dir"}"
+    found=1
+  done < <(compgen -G "$pattern/*$today*.md")
+  [[ "$found" = 1 ]] || echo "Today's notes: none in $folder."
+  return 0
+}
+
 if [[ "$BEHIND_ONLY" = 1 ]]; then
   if [[ "$REMIND_ONLY" = 1 ]]; then remind_line
+  elif [[ "$FRESHNESS_ONLY" = 1 ]]; then behind_line; context_behind_line
+  elif [[ "$CHECKS_ONLY" = 1 ]]; then behind_line; doc_behind_line; context_behind_line; conflicts_all_lines; todays_notes_lines
   elif [[ "$DOC_ONLY" = 1 ]]; then doc_behind_line
   elif [[ "$CONTEXT_ONLY" = 1 ]]; then context_behind_line
   elif [[ "$SIZES_ONLY" = 1 ]]; then sizes_lines

@@ -3,9 +3,9 @@ description: Summarise the current repo and write a reference doc and a short su
 argument-hint: [--context-only] [optional repo name override, otherwise inferred from this folder]
 allowed-tools: Bash(bash "$HOME/.claude/hook-templates/session-start-vault-context.sh" --sizes), PowerShell(bash "$HOME/.claude/hook-templates/session-start-vault-context.sh" --sizes)
 ---
-<!-- bedrock-template: vault-populate, version 7 -->
+<!-- bedrock-template: vault-populate, version 8 -->
 
-See `runbooks/using-the-vault.md` in the vault, section 3, for the manual version of this workflow; this command automates it. Optional per-vault settings live in `vault-config.md` at the vault root (`docs/vault-config.md`); with none, every setting takes its default (writing `repos/<name>/index.md` and `repos/<name>/context.md`).
+See `runbooks/using-the-vault.md` in the vault, section 3, for the manual version of this workflow; this command automates it. Optional per-vault settings live in `vault-config.md` at the vault root; with none, every setting takes its default (writing `repos/<name>/index.md` and `repos/<name>/context.md`).
 
 Using the `obsidian` MCP server (must be registered at user scope — if any `mcp__obsidian__*` call fails, say so plainly and point at `docs/mcp-setup.md` rather than guessing):
 

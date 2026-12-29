@@ -2787,6 +2787,98 @@ test_sizes_checks_generated_pages_and_no_other_neighbour
 test_sizes_counts_only_your_own_long_open_lines
 test_sizes_reads_a_flat_vault_and_needs_no_repo_doc
 
+# --- only the modes that need the notes look for them ------------------------
+
+# `--doc-behind`, `--context-behind`, `--sizes` and `--conflicts` ask nothing about daily notes,
+# so they must not list the repos or scan the notes: that cost grows with the vault.
+test_the_notes_are_scanned_only_by_the_modes_that_need_them() {
+  local repo vault flag trace
+  read -r repo vault <<< "$(conflict_fixture)"
+  for flag in --doc-behind --context-behind --sizes --conflicts; do
+    trace=$( cd "$repo" && env VAULT_ROOT="$vault" bash -x "$REAL_HOOK" "$flag" 2>&1 >/dev/null < /dev/null )
+    assert_eq "$flag: no note scan and no repo list" "0" "$(printf '%s\n' "$trace" | grep -cE '^\++ (latest_in|known_repos|older_fallback)')"
+  done
+  trace=$( cd "$repo" && env VAULT_ROOT="$vault" bash -x "$REAL_HOOK" --behind 2>&1 >/dev/null < /dev/null )
+  assert_contains "--behind: still scans the notes" "latest_in" "$trace"
+  return 0
+}
+
+# A repo name with glob characters still matches only itself, however the pattern is built.
+test_a_repo_name_with_brackets_matches_its_own_notes_only() {
+  local repo vault out
+  repo=$(fx_repo 'wid[g]'); vault=$(fx_vault)
+  mkdir -p "$vault/daily-notes/alice" "$vault/repos/wid[g]"
+  echo doc > "$vault/repos/wid[g]/index.md"
+  write_note "$vault/daily-notes/alice/2026-10-05-wid[g]-a.md" MINE
+  write_note "$vault/daily-notes/alice/2026-10-06-widg-b.md" OTHER
+  out=$(run_default_mode "$repo" "$vault")
+  assert_contains "its own note is named" "2026-10-05-wid[g]-a.md" "$out"
+  assert_not_contains "a name the brackets would glob is not" "2026-10-06-widg-b.md" "$out"
+  return 0
+}
+
+# --- `--freshness` and `--checks`: one call in place of several --------------
+
+run_flag() {
+  local flag="$1" repo="$2" vault="$3"; shift 3
+  ( cd "$repo" && env VAULT_ROOT="$vault" "$@" bash "$HOOK_SCRIPT" "$flag" 2>&1 < /dev/null )
+  return 0
+}
+
+# A repo past its doc, its summary and its newest note, so every freshness line has something to say.
+checks_fixture() {
+  local repo vault first
+  repo=$(fx_repo widget); vault=$(fx_vault)
+  first=$(git -C "$repo" rev-parse --short HEAD)
+  mkdir -p "$vault/daily-notes/alice" "$vault/repos/widget"
+  printf -- '---\nvaultFormat: 2\nrepoDocBehindCommits: 1\ncontextBehindCommits: 1\n---\n' > "$vault/vault-config.md"
+  printf -- '---\nsource-commit: %s\n---\ndoc\n' "$first" > "$vault/repos/widget/index.md"
+  printf -- '---\nsource-commit: %s\n---\nsummary\n' "$first" > "$vault/repos/widget/context.md"
+  fx_alice_note "$vault" 2026-10-08 202610080900
+  fx_commit "$repo" 2026-10-09T12:00:00+0000
+  echo "$repo $vault"
+  return 0
+}
+
+test_freshness_prints_the_behind_line_and_the_summary_line_together() {
+  local repo vault one two
+  read -r repo vault <<< "$(checks_fixture)"
+  one=$(run_flag --behind "$repo" "$vault"); two=$(run_flag --context-behind "$repo" "$vault")
+  assert_contains "the fixture is behind its note" "Behind the repo:" "$one"
+  assert_contains "the fixture's summary is behind" "Repo summary:" "$two"
+  assert_eq "--freshness is the two together" "$one"$'\n'"$two" "$(run_flag --freshness "$repo" "$vault")"
+  return 0
+}
+
+test_checks_prints_every_check_in_order_and_names_todays_notes() {
+  local repo vault today want
+  read -r repo vault <<< "$(checks_fixture)"
+  today=$(date +%Y-%m-%d)
+  write_note "$vault/daily-notes/alice/$today-gadget-b.md" B
+  touch -t 202610050900 "$vault/daily-notes/alice/$today-gadget-b.md"
+  echo x > "$vault/daily-notes/alice/open-items-widget.md"
+  want="$(run_flag --behind "$repo" "$vault")
+$(run_flag --doc-behind "$repo" "$vault")
+$(run_flag --context-behind "$repo" "$vault")
+$(run_flag --conflicts "$repo" "$vault")
+Today's note: daily-notes/alice/$today-gadget-b.md"
+  assert_contains "the doc line is part of it" "Repo doc:" "$want"
+  assert_eq "--checks is every line, then today's notes of any repo" "$want" "$(run_flag --checks "$repo" "$vault")"
+  return 0
+}
+
+test_checks_says_when_there_is_no_note_today_and_is_silent_about_them_under_exact_path() {
+  local repo vault out
+  read -r repo vault <<< "$(conflict_fixture)"
+  out=$(run_flag --checks "$repo" "$vault")
+  assert_contains "no note today: said, naming the folder" "Today's notes: none in daily-notes/alice." "$out"
+  printf -- '---\nvaultFormat: 2\nappendRule: exact-path\n---\n' > "$vault/vault-config.md"
+  out=$(run_flag --checks "$repo" "$vault")
+  assert_not_contains "exact-path needs no list of today's notes" "Today's note" "$out"
+  assert_contains "exact-path still gets the conflict answer" "Conflicts: none in daily-notes/alice." "$out"
+  return 0
+}
+
 # --- `--conflicts`: open-items files that must not be written ----------------
 
 run_conflicts() {
@@ -2956,6 +3048,11 @@ test_pointer_reports_a_stale_summary
 test_pointer_says_nothing_about_a_current_summary
 test_pointer_without_a_summary_names_only_the_repo_doc
 test_pointer_says_to_read_the_summary_first
+test_freshness_prints_the_behind_line_and_the_summary_line_together
+test_checks_prints_every_check_in_order_and_names_todays_notes
+test_checks_says_when_there_is_no_note_today_and_is_silent_about_them_under_exact_path
+test_the_notes_are_scanned_only_by_the_modes_that_need_them
+test_a_repo_name_with_brackets_matches_its_own_notes_only
 
 echo "--- $PASS passed, $FAIL failed ---"
 [[ "$FAIL" -eq 0 ]]

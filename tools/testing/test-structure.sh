@@ -187,7 +187,7 @@ test_the_example_wiki_config_is_valid_json_with_the_keys_the_script_reads() {
 # The vault commands moved to version 4 with per-repo notes (see the design in docs/superpowers/specs).
 test_vault_command_templates_carry_the_expected_versions() {
   local pair n want v
-  for pair in vault-log:13 vault-context:11 vault-populate:7; do
+  for pair in vault-log:14 vault-context:12 vault-populate:8; do
     n="${pair%%:*}"; want="${pair##*:}"
     v="$(grep -o 'bedrock-template: [a-z-]*, version [0-9]*' "$TOOLS_DIR/command-templates/$n.md" | head -n1 | sed -E 's/.*version //')"
     assert_eq "$n.md is at version $want" "$want" "$v"
@@ -203,7 +203,7 @@ test_vault_commands_pre_approve_exactly_the_hook_command_they_run() {
   local pair name flag f cmd body_cmd shell n
   # Each pair is a command and the hook flag it runs. The template holds $HOME literally, for the
   # shell to expand when the command runs, so it is escaped here to stay literal.
-  for pair in vault-context:--behind vault-context:--context-behind vault-log:--behind vault-log:--doc-behind vault-log:--sizes vault-log:--context-behind vault-log:--conflicts vault-populate:--sizes; do
+  for pair in vault-context:--freshness vault-log:--checks vault-log:--sizes vault-populate:--sizes; do
     name="${pair%%:*}"; flag="${pair##*:}"
     f="$TOOLS_DIR/command-templates/$name.md"
     cmd="bash \"\$HOME/.claude/hook-templates/session-start-vault-context.sh\" $flag"
@@ -252,7 +252,9 @@ test_vault_populate_prunes_and_splits_a_large_doc_safely() {
   for needle in 'limit: 10' 'pathPrefix' 'distinctive words' '1,000 characters' 'may supersede it' 'decisions and problems sections' 'answer from those passages alone and stop'; do
     assert_eq "/vault-context's topic search says: $needle" "yes" "$(grep -qF "$needle" "$ctx_t" && echo yes || echo no)"
   done
-  assert_eq "/vault-context runs each freshness check as its own call" "yes" "$(grep -qF 'each as its own call, exactly as written' "$TOOLS_DIR/command-templates/vault-context.md" && echo yes || echo no)"
+  assert_eq "/vault-context runs the freshness check on its own" "yes" "$(grep -qF 'exactly as written: joined with anything or reworded' "$TOOLS_DIR/command-templates/vault-context.md" && echo yes || echo no)"
+  assert_eq "a topic search makes each kind of read at once" "yes" "$(grep -qF 'for all 5 in one message' "$TOOLS_DIR/command-templates/vault-context.md" && echo yes || echo no)"
+  assert_eq "no command names a doc it would be tempted to read" "0" "$(cat "$TOOLS_DIR"/command-templates/vault-*.md | grep -c 'docs/vault-config' || true)"
   assert_eq "/vault-populate rewrites a summary left behind a current doc" "yes" "$(grep -qF 'carries the same `source-commit`' "$TOOLS_DIR/command-templates/vault-populate.md" && echo yes || echo no)"
   assert_eq "a topic search opens only the matching page" "yes" "$(grep -qF 'only the page that covers the topic' "$TOOLS_DIR/command-templates/vault-context.md" && echo yes || echo no)"
   return 0
@@ -275,7 +277,7 @@ test_the_open_item_limit_is_the_same_in_the_hook_and_the_templates() {
   max="$(sed -n 's/^ITEM_MAX_CHARS=\([0-9]*\).*/\1/p' "$hook")"
   assert_eq "the hook sets an open-item limit" "yes" "$([[ -n "$max" ]] && echo yes || echo no)"
   assert_eq "/vault-log writes open lines to that limit" "yes" "$(grep -qF "at most $max characters" "$f" && echo yes || echo no)"
-  assert_eq "/vault-log runs each hook check as its own call, so its grant applies" "yes" "$(grep -qF 'each as its own call, exactly as written' "$f" && echo yes || echo no)"
+  assert_eq "/vault-log runs its checks on their own, so the grant applies" "yes" "$(grep -qF 'exactly as written: joined with anything or reworded' "$f" && echo yes || echo no)"
   assert_eq "/vault-log keeps longer detail in the note" "yes" "$(grep -qF '## Open Item Detail' "$f" && echo yes || echo no)"
   assert_eq "/vault-log keeps older detail reachable when it replaces a link" "yes" "$(grep -qF 'starts with that link' "$f" && echo yes || echo no)"
   assert_eq "/vault-log inserts the closed line before removing the open one" "yes" "$(grep -qF 'insert it there first' "$f" && echo yes || echo no)"
@@ -285,7 +287,7 @@ test_the_open_item_limit_is_the_same_in_the_hook_and_the_templates() {
   assert_eq "/vault-log keeps secrets out of the copied line" "yes" "$(grep -qF 'apart from any secret' "$f" && echo yes || echo no)"
   assert_eq "/vault-log drops the checkbox from the copied line" "yes" "$(grep -qF 'without its `- [ ]` box' "$f" && echo yes || echo no)"
   assert_eq "/vault-log reports the size check after it has written" "yes" "$(grep -qF 'After writing, run' "$f" && echo yes || echo no)"
-  assert_eq "/vault-log skips the listing once the conflict check has answered" "yes" "$(grep -qF 'do not list the folder' "$f" && echo yes || echo no)"
+  assert_eq "/vault-log takes today's notes from the check, not a listing" "yes" "$(grep -qF 'stand in for listing the folder' "$f" && echo yes || echo no)"
   assert_eq "/vault-log trusts an all-clear only when it names the folder" "yes" "$(grep -qF 'Conflicts: none in' "$f" && echo yes || echo no)"
   assert_eq "/vault-log copies the full text before shortening" "yes" "$(grep -qF 'before shortening' "$f" && echo yes || echo no)"
   return 0
@@ -303,12 +305,43 @@ test_the_installer_pins_the_mcpvault_version_the_harness_tests() {
 
 # A command template is a prompt read in full on every run, so its length is a running cost:
 # each has a line ceiling (the version 3 length plus about 40%). Tighten wording before raising one.
+# The command harness records each scenario so that a rerun repeats only what has not passed.
+test_the_harness_results_file_logic() {
+  if ! command -v node >/dev/null 2>&1; then skip "harness results test (node not installed)"; return 0; fi
+  assert_eq "results.test.mjs passes" "0" "$(node "$TOOLS_DIR/command-templates/test/results.test.mjs" >/dev/null 2>&1; echo $?)"
+  return 0
+}
+
 test_vault_command_templates_stay_under_their_line_ceilings() {
-  local pair n max lines
+  local pair n max lines bytes
   for pair in vault-log:109 vault-context:51 vault-populate:46; do
     n="${pair%%:*}"; max="${pair##*:}"
     lines="$(wc -l < "$TOOLS_DIR/command-templates/$n.md" | tr -d ' ')"
     assert_eq "$n.md is within $max lines (it has $lines)" "yes" "$([[ "$lines" -le "$max" ]] && echo yes || echo no)"
+  done
+  # Lines can be any length, so the running cost is held by size as well. Line endings are not counted.
+  for pair in vault-log:15000 vault-context:9100 vault-populate:10200; do
+    n="${pair%%:*}"; max="${pair##*:}"
+    bytes="$(tr -d '\r' < "$TOOLS_DIR/command-templates/$n.md" | wc -c | tr -d ' ')"
+    assert_eq "$n.md is within $max bytes (it has $bytes)" "yes" "$([[ "$bytes" -le "$max" ]] && echo yes || echo no)"
+  done
+  return 0
+}
+
+# Three scripts that must run on their own each read vault-config.md and check a configured path.
+# The copies have to agree, or a hook and the migration script disagree about where a file is.
+test_the_shared_config_helpers_agree() {
+  local f reader="" paths=""
+  local one two
+  for f in "$HOOKS_DIR/session-start-vault-context" "$HOOKS_DIR/post-merge" "$TOOLS_DIR/migrate-vault-format"; do
+    one="$(sed -n '/^config_value() {/,/^}/p' "$f" | tr -d '\r' | sed -n "/awk -v k=/,/^ *}'/p" | sed 's/^[[:space:]]*//' | grep -v '^tr ')"
+    two="$(sed -n '/^safe_rel() {/,/^}/p' "$f" | tr -d '\r' | grep -o 'in "".*esac' )"
+    [[ -n "$reader" ]] || reader="$one"
+    [[ -n "$paths" ]] || paths="$two"
+    assert_eq "${f##*/} has a config reader" "yes" "$([[ -n "$one" ]] && echo yes || echo no)"
+    assert_eq "${f##*/} has a path check" "yes" "$([[ -n "$two" ]] && echo yes || echo no)"
+    assert_eq "${f##*/} reads vault-config.md as the others do" "$reader" "$one"
+    assert_eq "${f##*/} accepts the same configured paths" "$paths" "$two"
   done
   return 0
 }
@@ -487,6 +520,8 @@ test_vault_commands_pre_approve_exactly_the_hook_command_they_run
 test_vault_command_templates_carry_the_expected_versions
 test_the_open_item_limit_is_the_same_in_the_hook_and_the_templates
 test_vault_command_templates_stay_under_their_line_ceilings
+test_the_shared_config_helpers_agree
+test_the_harness_results_file_logic
 test_the_installer_pins_the_mcpvault_version_the_harness_tests
 test_vault_log_note_template_starts_with_the_handoff
 test_vault_populate_documents_context_only_and_the_documented_repo_exception
