@@ -446,7 +446,7 @@ test_mcpvault_config_points_at_the_vault_and_is_exact() {
   local p v cfg; p=$(mktemp -d); v=$(mktemp -d); cfg="$p/claude/hook-configs/obsidian-mcp-config.json"
   bash "$INSTALLER" --prefix "$p/claude" --vault "$v" --backend mcpvault >/dev/null 2>&1
   assert_eq "mcpvault config: exact content, vault path last in args" \
-    "{\"mcpServers\":{\"obsidian\":{\"command\":\"npx\",\"args\":[\"-y\",\"@bitbonsai/mcpvault@latest\",\"$v\"]}}}" \
+    "{\"mcpServers\":{\"obsidian\":{\"command\":\"npx\",\"args\":[\"-y\",\"@bitbonsai/mcpvault@0.20.0\",\"$v\"]}}}" \
     "$(cat "$cfg" 2>/dev/null)"
   rm -rf "$p" "$v"
   return $?

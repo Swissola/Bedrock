@@ -187,7 +187,7 @@ test_the_example_wiki_config_is_valid_json_with_the_keys_the_script_reads() {
 # The vault commands moved to version 4 with per-repo notes (see the design in docs/superpowers/specs).
 test_vault_command_templates_carry_the_expected_versions() {
   local pair n want v
-  for pair in vault-log:13 vault-context:11 vault-populate:6; do
+  for pair in vault-log:13 vault-context:11 vault-populate:7; do
     n="${pair%%:*}"; want="${pair##*:}"
     v="$(grep -o 'bedrock-template: [a-z-]*, version [0-9]*' "$TOOLS_DIR/command-templates/$n.md" | head -n1 | sed -E 's/.*version //')"
     assert_eq "$n.md is at version $want" "$want" "$v"
@@ -253,6 +253,7 @@ test_vault_populate_prunes_and_splits_a_large_doc_safely() {
     assert_eq "/vault-context's topic search says: $needle" "yes" "$(grep -qF "$needle" "$ctx_t" && echo yes || echo no)"
   done
   assert_eq "/vault-context runs each freshness check as its own call" "yes" "$(grep -qF 'each as its own call, exactly as written' "$TOOLS_DIR/command-templates/vault-context.md" && echo yes || echo no)"
+  assert_eq "/vault-populate rewrites a summary left behind a current doc" "yes" "$(grep -qF 'carries the same `source-commit`' "$TOOLS_DIR/command-templates/vault-populate.md" && echo yes || echo no)"
   assert_eq "a topic search opens only the matching page" "yes" "$(grep -qF 'only the page that covers the topic' "$TOOLS_DIR/command-templates/vault-context.md" && echo yes || echo no)"
   return 0
 }
@@ -292,6 +293,16 @@ test_the_open_item_limit_is_the_same_in_the_hook_and_the_templates() {
 
 # A command template is a prompt read in full on every run, so its length is a running cost:
 # each has a line ceiling (the version 3 length plus about 40%). Tighten wording before raising one.
+# Topic search and /vault-log depend on how this server behaves, so what is installed is what was tested.
+test_the_installer_pins_the_mcpvault_version_the_harness_tests() {
+  local tested installed
+  tested="$(sed -n "s/^const MCPVAULT_VERSION = '\([0-9.]*\)';.*/\1/p" "$TOOLS_DIR/command-templates/test/run-command-tests.mjs")"
+  installed="$(sed -n 's#.*@bitbonsai/mcpvault@\([0-9a-z.]*\)".*#\1#p' "$TOOLS_DIR/install-claude-config.sh")"
+  assert_eq "the harness names a version" "yes" "$([[ -n "$tested" ]] && echo yes || echo no)"
+  assert_eq "the installer writes that version" "$tested" "$installed"
+  return 0
+}
+
 test_vault_command_templates_stay_under_their_line_ceilings() {
   local pair n max lines
   for pair in vault-log:109 vault-context:51 vault-populate:46; do
@@ -476,6 +487,7 @@ test_vault_commands_pre_approve_exactly_the_hook_command_they_run
 test_vault_command_templates_carry_the_expected_versions
 test_the_open_item_limit_is_the_same_in_the_hook_and_the_templates
 test_vault_command_templates_stay_under_their_line_ceilings
+test_the_installer_pins_the_mcpvault_version_the_harness_tests
 test_vault_log_note_template_starts_with_the_handoff
 test_vault_populate_documents_context_only_and_the_documented_repo_exception
 test_vault_populate_prunes_and_splits_a_large_doc_safely

@@ -928,13 +928,43 @@ test_noise_and_secret_shaped_files_never_reach_the_prompt() {
   return $?
 }
 
+# Puts source-commit: $1 in the doc's frontmatter.
+stamp_doc() {
+  printf -- '---\nrepo: %s\nsource-commit: %s\n---\n\n# widget\n' "$REPO_NAME" "$1" > "$FX_VAULT/repos/$REPO_NAME/index.md"
+  git -C "$FX_VAULT" commit -aq -m "stamped doc"
+  return 0
+}
+
+# The run reads one pull only, so it may move source-commit on only when the doc was current
+# at the start of that pull. Otherwise the commits in between would be certified unread.
+test_source_commit_stays_when_the_doc_did_not_cover_the_start_of_the_pull() {
+  local kind behind new
+  for kind in behind none unknown; do
+    fx_new
+    behind=$(git -C "$FX_REPO" rev-parse --short HEAD)
+    echo "unread" >> "$FX_REPO/README.md"; git -C "$FX_REPO" commit -aq -m "never read by the hook"
+    [[ "$kind" = behind ]] && stamp_doc "$behind"
+    [[ "$kind" = unknown ]] && stamp_doc 0000000
+    make_capturing_claude "$FX_BIN" "stub done" "$INDEX_CONTENT"
+    echo "$CHANGE_MSG" >> "$FX_REPO/README.md"
+    git -C "$FX_REPO" commit -aq -m "$CHANGE_MSG"
+    git -C "$FX_REPO" update-ref -d ORIG_HEAD
+    new=$(git -C "$FX_REPO" rev-parse --short HEAD)
+    ( cd "$FX_REPO" && env PATH="$FX_BIN:$PATH" VAULT_ROOT="$FX_VAULT" HOOK_LOG_DIR="$FX_LOG" bash "$HOOK_SCRIPT" )
+    wait_for_file "$FX_LOG/widget-service-post-merge.log"
+    assert_eq "$kind: prompt leaves source-commit alone" "yes" "$(has_text "leave source-commit exactly as it is" "$FX_BIN/argv.txt")"
+    assert_eq "$kind: prompt gives no new source-commit" "no" "$(has_text "source-commit: ${new}" "$FX_BIN/argv.txt")"
+  done
+  return 0
+}
+
 # A split doc is a map over separate pages. The hook may write only the map, so moving
 # source-commit on would mark the pages current and the next refresh would skip these commits.
 test_a_split_doc_keeps_its_source_commit() {
   local new ending
   for ending in '' $'\r'; do
     fx_new
-    printf '# widget%s\n\n## Pages%s\n\n| Page | Covers | Paths |\n' "$ending" "$ending" > "$FX_VAULT/repos/$REPO_NAME/index.md"
+    printf -- '---\nsource-commit: %s\n---\n# widget%s\n\n## Pages%s\n\n| Page | Covers | Paths |\n' "$(git -C "$FX_REPO" rev-parse --short HEAD)" "$ending" "$ending" > "$FX_VAULT/repos/$REPO_NAME/index.md"
     git -C "$FX_VAULT" commit -aq -m "split doc"
     make_capturing_claude "$FX_BIN" "stub done" "$INDEX_CONTENT"
     echo "$CHANGE_MSG" >> "$FX_REPO/README.md"
@@ -955,6 +985,7 @@ test_prompt_and_arguments_carry_the_right_context() {
   local old new
   fx_new
   make_capturing_claude "$FX_BIN" "stub done" "$INDEX_CONTENT"
+  stamp_doc "$(git -C "$FX_REPO" rev-parse --short HEAD)"
   echo "$CHANGE_MSG" >> "$FX_REPO/README.md"
   git -C "$FX_REPO" commit -aq -m "$CHANGE_MSG"
   old=$(git -C "$FX_REPO" rev-parse --short HEAD~1); new=$(git -C "$FX_REPO" rev-parse --short HEAD)
@@ -1348,6 +1379,7 @@ test_a_claude_that_rejects_restricted_is_reported_as_such_with_its_version
 test_an_ordinary_failure_does_not_claim_restricted_was_rejected
 test_the_installed_claude_cli_still_lists_restricted
 test_a_split_doc_keeps_its_source_commit
+test_source_commit_stays_when_the_doc_did_not_cover_the_start_of_the_pull
 
 echo "--- $PASS passed, $FAIL failed ---"
 [[ "$FAIL" -eq 0 ]]

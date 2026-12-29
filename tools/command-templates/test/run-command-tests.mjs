@@ -1000,6 +1000,20 @@ const scenarios = [
     check('context.md was written', walk(vault).includes('repos/widget/context.md'), walk(vault).join(', '));
     check('the doc itself was not written', read(vault, DOC) === doc && !r.calls.some((c) => (c.op === 'write' || c.op === 'patch') && c.path === DOC), r.calls.map((c) => c.name + ':' + c.path).join(','));
   } },
+  { name: 'populate: a current doc with a summary left behind rewrites only the summary', run() {
+    const { repo } = mkRepo('widget');
+    const old = headFull(repo).slice(0, 7);
+    fs.appendFileSync(path.join(repo, 'app.py'), "print('second change')\n");
+    sh('git', ['commit', '-qam', 'change app'], repo);
+    const head = headFull(repo).slice(0, 7);
+    const doc = `---\nrepo: widget\nlast-populated: 2026-01-01\nsource-commit: ${head}\ntags: [repo-doc, widget]\n---\n\n# widget\n\nGenerated text.\n\n## Hand-written notes\n- **Keep it small.** Because tokens cost money.\n`;
+    const stale = `---\nrepo: widget\nsource-commit: ${old}\ntags: [repo-context, widget]\n---\n\nOLD-SUMMARY\n`;
+    const vault = mkVault({ 'index.md': DEFAULT_HUB, [DOC]: doc, 'repos/widget/context.md': stale });
+    const r = runCommand({ vault, repo, template: 'vault-populate' });
+    const after = read(vault, 'repos/widget/context.md');
+    check('the summary carries the current commit', sourceCommit(after).startsWith(head), after.slice(0, 200));
+    check('the doc itself was not written', read(vault, DOC) === doc && !r.calls.some((c) => (c.op === 'write' || c.op === 'patch') && c.path === DOC), r.calls.map((c) => c.name + ':' + c.path).join(','));
+  } },
   { name: 'log: a config whose bodySections lists the old sections still gets Handoff first and Opened and Closed last', run() {
     const { repo } = mkRepo('widget');
     const cfg = '---\nbodySections:\n  - What Was Done\n  - Decisions Made & Why\n  - Context for Future Sessions\n  - Open Questions / Next Steps\n---\n';

@@ -163,6 +163,7 @@ MANIFEST_FILE="$WORK/manifest"
 ALL_FILE="$WORK/all"
 UNIQUE_FILE="$WORK/unique"
 REPORT_FILE="$WORK/report"
+LEFT_FILE="$WORK/left"
 TAB="$(printf '\t')"
 DATE_START_RE='^([0-9]{4}-[0-9]{2}-[0-9]{2})'
 
@@ -227,6 +228,18 @@ open_lines_of() {
   return 0
 }
 
+# The lines of a note that open_lines_of does not take, as "left: <path>:<line>: <text>": anything
+# else in the open section, apart from finished boxes, and an open box anywhere else.
+left_lines_of() {
+  local note="$1"
+  tr -d '\r' < "$note" | awk -v sec="$OPEN_SECTION" -v p="${note#"$VAULT_ROOT"/}" '
+    /^## / { insec = ($0 == sec); next }
+    insec && /^-[ \t]+\[ \][ \t]+/ { next }
+    /^[ \t]*$/ || /^[ \t]*([-*+]|[0-9]+[.)])[ \t]+\[[xX-]\]/ { next }
+    insec || /^[ \t]*([-*+]|[0-9]+[.)])[ \t]+\[ \]/ { print "left: " p ":" NR ": " $0 }'
+  return 0
+}
+
 OPENED_RE='opened[[:space:]]+([0-9]{4}-[0-9]{2}-[0-9]{2})'
 SUFFIX_RE='^(.*[^[:space:]])[[:space:]]*\([^()]*(opened[[:space:]]+[0-9]{4}-[0-9]{2}-[0-9]{2}|from[[:space:]]+\[\[)[^()]*\)[[:space:]]*$'
 
@@ -258,6 +271,7 @@ target_for() {  # author repo
 
 : > "$MANIFEST_FILE"
 : > "$REPORT_FILE"
+: > "$LEFT_FILE"
 GROUP_N=0
 while IFS="$TAB" read -r author repo; do
   [[ -n "$repo" ]] || continue
@@ -266,6 +280,7 @@ while IFS="$TAB" read -r author repo; do
   while IFS="$TAB" read -r a r d p; do
     [[ "$a" == "$author" && "$r" == "$repo" && "$d" == "$latest" ]] || continue
     items_of "$p" "$d" >> "$ALL_FILE"
+    left_lines_of "$p" >> "$LEFT_FILE"
   done < "$INDEX_FILE"
   read_n="$(wc -l < "$ALL_FILE" | tr -d ' ')"
   sort -t "$TAB" -k1,1 -k2,2 "$ALL_FILE" | awk -F'\t' '!seen[$1]++' | sort -t "$TAB" -k2,2 -k1,1 > "$UNIQUE_FILE"
@@ -300,6 +315,10 @@ $(cut -f1,2 "$INDEX_FILE" | sort -u)
 EOF
 
 cat "$REPORT_FILE"
+if [[ -s "$LEFT_FILE" ]]; then
+  cat "$LEFT_FILE"
+  echo "$(wc -l < "$LEFT_FILE" | tr -d ' ') lines were not converted. The old notes keep them: move any still open into the open-items file by hand."
+fi
 
 if [[ "$DRY" = 1 ]]; then
   echo "dry-run: nothing written, no backup made."

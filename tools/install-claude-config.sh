@@ -202,7 +202,7 @@ echo
 if [[ "$CHECK" != "1" ]]; then
   command -v claude >/dev/null 2>&1 || echo "warning: 'claude' is not on PATH here (a terminal opened before installing it won't see it)."
   command -v jq >/dev/null 2>&1 || echo "warning: jq is not installed; the post-merge hook refuses to run without it."
-  command -v timeout >/dev/null 2>&1 || echo "warning: 'timeout' is not installed; the post-merge hook needs it."
+  command -v timeout >/dev/null 2>&1 || command -v gtimeout >/dev/null 2>&1 || command -v perl >/dev/null 2>&1 || echo "warning: none of timeout, gtimeout or perl is installed; the post-merge hook will run with no time limit."
   if [[ "$BACKEND" = "mcpvault" ]]; then
     command -v npx >/dev/null 2>&1 || echo "warning: npx is not on PATH; the mcpvault MCP server runs through it. After installing Node, fully close and reopen the terminal."
   fi
@@ -272,7 +272,7 @@ if [[ -n "$VAULT" ]]; then
       echo "not writing $cfg: the vault path contains a double quote" >&2
     else
       mkdir -p "$PREFIX/hook-configs"
-      printf '{"mcpServers":{"obsidian":{"command":"npx","args":["-y","@bitbonsai/mcpvault@latest","%s"]}}}\n' "$vault_norm" > "$cfg" && echo "wrote     $cfg"
+      printf '{"mcpServers":{"obsidian":{"command":"npx","args":["-y","@bitbonsai/mcpvault@0.20.0","%s"]}}}\n' "$vault_norm" > "$cfg" && echo "wrote     $cfg"
     fi
   fi
 fi

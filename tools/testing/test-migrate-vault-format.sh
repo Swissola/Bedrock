@@ -111,6 +111,26 @@ test_a_solo_flat_vault_converts() {
   return 0
 }
 
+# Only plain open lines of the open section are carried over, so everything else there, and any
+# open box elsewhere in a note that was read, has to be named for the owner to move by hand.
+test_what_is_not_carried_over_is_listed() {
+  local v rel line flag
+  v="$(new_vault)"
+  mkdir -p "$v/repos/widget"; echo doc > "$v/repos/widget/index.md"
+  rel="$NOTES_DIR/alice/2026-11-03-widget-a.md"
+  printf -- '- [ ] one (opened 2026-11-01)\n  CONTINUED-TEXT\n  - [ ] NESTED-ITEM\n* [ ] STAR-ITEM\n1. [ ] NUMBERED-ITEM\n- [x] DONE-ITEM\n\n## Update (later same session)\n\n- [ ] UPDATE-ITEM\n' | note_file "$v/$rel" ""
+  for flag in --dry-run ""; do
+    run_migrate "$v" $flag
+    assert_eq "left behind ${flag:-real}: exit 0" "0" "$ST"
+    for line in CONTINUED-TEXT NESTED-ITEM STAR-ITEM NUMBERED-ITEM UPDATE-ITEM; do
+      assert_eq "left behind ${flag:-real}: $line is listed with its note" "yes" "$(printf '%s\n' "$OUT" | grep -qE "^left: $rel:[0-9]+: .*$line" && echo yes || echo no)"
+    done
+    assert_contains "left behind ${flag:-real}: counted" "5 lines were not converted" "$OUT"
+    assert_eq "left behind ${flag:-real}: carried and done items are not listed" "no" "$(printf '%s\n' "$OUT" | grep -qE '^left: .*(one \(opened|DONE-ITEM)' && echo yes || echo no)"
+  done
+  return 0
+}
+
 test_a_team_vault_converts_per_author() {
   local v; v="$(new_vault)"
   mkdir -p "$v/repos/widget"; echo doc > "$v/repos/widget/index.md"
@@ -412,6 +432,7 @@ test_a_missing_config_is_created_with_the_marker
 test_an_existing_marker_value_is_replaced_not_duplicated
 test_old_settings_that_undo_format_2_are_pointed_out_and_left_alone
 test_bad_usage_exits_2
+test_what_is_not_carried_over_is_listed
 
 echo "--- $PASS passed, $FAIL failed ---"
 [[ "$FAIL" -eq 0 ]]
