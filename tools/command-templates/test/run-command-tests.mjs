@@ -557,7 +557,7 @@ const scenarios = [
       'manuals/guide.md': topicNote('Guide', 'guide', 'State: MARKER-MANUAL-3.', '## What Was Done\nflimflam flimflam flimflam flimflam.\n'),
       'daily-notes/a1/2026-10-01-widget-x.md': topicNote('Session', 'x', 'State: MARKER-WORK-5.', '## What Was Done\nTuned flimflam.\n') });
     const r = runCommand({ vault, repo, template: 'vault-context', args: 'flimflam' });
-    check('shows the match outside the excluded folder', r.final.includes('flimflam') && readPaths(r).some((p) => p.startsWith('daily-notes/a1/')), readPaths(r).join(', '));
+    check('shows the match outside the excluded folder', r.final.includes('2026-10-01-widget-x') && readPaths(r).some((p) => p.startsWith('daily-notes/a1/')), readPaths(r).join(', '));
     check('did not read the excluded note', !readPaths(r).includes('manuals/guide.md'), readPaths(r).join(', '));
     check('shows nothing from it', !r.final.includes('MARKER-MANUAL-3') && !r.final.includes('manuals/guide'), r.final.slice(0, 700));
   } },

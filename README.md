@@ -75,7 +75,7 @@ Two of the hooks touch security-relevant ground:
 - `post-merge` runs an AI assistant unattended against your vault. It runs with a restricted tool set, treats every filename as untrusted data, and flags any write outside its one doc instead of acting on it.
 - `pre-commit` scans staged changes for secrets and decides whether to warn or block.
 
-Every hook, the installer and the setup scripts have their own isolated test suite, and `bash tools/testing/run-all-tests.sh` runs the lot. The same suites run in GitHub Actions on every pull request (Linux, macOS and Windows, though the Windows job skips the two slowest, `post-merge` and `session-start-vault-context`), and a separate manual workflow runs mutation checks that prove the suites can fail. [`docs/testing.md`](docs/testing.md) says what each one checks.
+Every hook, the installer and the setup scripts have their own isolated test suite, and `bash tools/testing/run-all-tests.sh` runs the lot. The same suites run in GitHub Actions on every pull request (Linux, macOS and Windows, though the Windows job skips the two slowest, `post-merge` and `session-start-vault-context`), and a separate manual workflow runs mutation checks that prove the suites can fail. [`docs/testing.md`](docs/testing.md) says what each one covers.
 
 ## Guides
 
@@ -96,7 +96,7 @@ Optional extras and reference:
 - [`docs/automation.md`](docs/automation.md): the slash commands and the git and session hooks
 - [`docs/vault-config.md`](docs/vault-config.md): per-vault settings, for a vault laid out differently from the defaults
 - [`docs/statusline.md`](docs/statusline.md): a cross-platform Claude Code status line (model, branch, context and usage bars)
-- [`docs/testing.md`](docs/testing.md): how to run the test suites, what each checks, the manual mutation checks, and what is deliberately not covered
+- [`docs/testing.md`](docs/testing.md): how to run the test suites, what each covers, the manual mutation checks, and what is deliberately not covered
 - [`docs/publishing-to-a-wiki.md`](docs/publishing-to-a-wiki.md): mirror selected docs out to Confluence, Notion, SharePoint or whatever your organisation already uses
 
 ## Push policy: direct to `main`, no required PR
