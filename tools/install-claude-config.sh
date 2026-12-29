@@ -268,7 +268,8 @@ if [[ -n "$VAULT" ]]; then
     cfg="$PREFIX/hook-configs/obsidian-mcp-config.json"
     if [[ -e "$cfg" ]]; then
       echo "kept      $cfg (never overwritten)"
-      grep -qF "mcpvault@$MCPVAULT_VERSION\"" "$cfg" || echo "warning: $cfg does not use MCPVault $MCPVAULT_VERSION, the tested version. Edit it by hand."
+      # @latest is the owner's own choice; another fixed version may lack what the commands need.
+      grep -qF -e "mcpvault@$MCPVAULT_VERSION\"" -e 'mcpvault@latest"' "$cfg" || echo "warning: $cfg does not use MCPVault $MCPVAULT_VERSION, the tested version. Edit it by hand."
     elif [[ "$DRY" = "1" ]]; then
       echo "would write $cfg"
     elif printf '%s' "$vault_norm" | grep -q '"'; then

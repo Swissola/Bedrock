@@ -150,6 +150,9 @@ test_mcpvault_config_generated_once() {
   local out
   out=$(bash "$INSTALLER" --prefix "$p/claude" --vault "$v" --backend mcpvault 2>&1)
   assert_contains "mcpvault: says a kept config is not on the tested version" "does not use MCPVault 0.20.0" "$out"
+  printf '{"mcpServers":{"obsidian":{"command":"npx","args":["-y","@bitbonsai/mcpvault@latest","/v"]}}}\n' > "$cfg"
+  out=$(bash "$INSTALLER" --prefix "$p/claude" --vault "$v" --backend mcpvault 2>&1)
+  assert_eq "mcpvault: no version warning for a config on @latest" "0" "$(printf '%s' "$out" | grep -c 'does not use MCPVault')"
   rm "$cfg"
   bash "$INSTALLER" --prefix "$p/claude" --vault "$v" --backend mcpvault >/dev/null 2>&1
   out=$(bash "$INSTALLER" --prefix "$p/claude" --vault "$v" --backend mcpvault 2>&1)
