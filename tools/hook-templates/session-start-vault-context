@@ -108,7 +108,7 @@ set -u
 # folder it looked in, or why it could not look, so that silence never reads as an all-clear.
 #
 # `--remind` is for a Stop hook: it reads the event from stdin itself, and prints a JSON systemMessage
-# saying the repo is behind its newest note, at most once per session per hour. Off unless
+# saying the repo is behind its newest note, at most once per session every REMIND_EVERY_MINUTES (default 120). Off unless
 # `unloggedReminderCommits` is set in vault-config.md.
 BEHIND_ONLY=0
 DOC_ONLY=0

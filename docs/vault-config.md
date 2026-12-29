@@ -26,7 +26,7 @@ All keys are optional. A missing key takes its default, unknown keys are ignored
 | `filenamePattern` | `{date}-{repo}-{topic}` | Note filename without `.md`. `session-start-vault-context` uses the `{repo}` part to tell which repo a note belongs to. A pattern without `{repo}` still works, but the hook then cannot tell which repo a note is about and treats every note as relevant, so use `{repo}` if the vault holds more than one repo | log, `session-start-vault-context` |
 | `reposPath` | `repos/{repo}/index.md` | Where a repo's reference doc lives. Splitting a large doc into pages needs each repo to have its own folder | context, populate, `post-merge`, `session-start-vault-context` |
 | `repoNameCase` | `lower` | `lower`: the repo name used for `{repo}` is lowercased. `keep`: used exactly as the repo's folder is named (a repo called `Widget-Service` stays `Widget-Service`). Everything that reads it names notes and docs the same way, wherever they are written or found | log, context, populate, `session-start-vault-context`, `post-merge` |
-| `hubNote` | `index.md` | The vault's hub note. `none` if there isn't one | context, populate |
+| `hubNote` | `index.md` | The vault's hub note. `none` if there isn't one | populate |
 
 ### What a daily note contains
 
@@ -47,10 +47,10 @@ All keys are optional. A missing key takes its default, unknown keys are ignored
 | `staleOpenItemDays` | `30` | An open item (`- [ ]`) older than this many days, counted from its `opened` date, is **stale**: `/vault-log` always puts it to you and the session-start hook lists it first, flagged | log, `session-start-vault-context` |
 | `repoDocBehindCommits` | *(off)* | A positive whole number turns on the repo doc check: when the repo has at least this many commits since the `source-commit` in its doc, `/vault-log` reports it and offers `/vault-populate`. A doc with no `source-commit`, or one that is not in the repo's history, is reported whatever the number. Anything else, or leaving it out, means off | log, `session-start-vault-context` (`--doc-behind`) |
 | `contextBehindCommits` | `10` | How many commits the code may move on from the `source-commit` in `context.md` (the repo summary, beside the repo doc) before `/vault-context`, `/vault-log` and the session-start pointer report it (the two commands offer `/vault-populate`). Anything that is not a positive whole number means 10. No `context.md` means no report | context, log, `session-start-vault-context` (`--context-behind`) |
-| `unloggedReminderCommits` | *(off)* | A positive whole number turns on the Stop reminder: when the repo has at least this many commits newer than your newest note, `session-start-vault-context --remind` shows a message, at most once per session per hour. Anything else, or leaving it out, means off. It also needs the hook registered as a `Stop` hook, see [`automation.md`](automation.md) | `session-start-vault-context` (`--remind`) |
+| `unloggedReminderCommits` | *(off)* | A positive whole number turns on the Stop reminder: when the repo has at least this many commits newer than your newest note, `session-start-vault-context --remind` shows a message, at most once per session every 120 minutes (`REMIND_EVERY_MINUTES`). Anything else, or leaving it out, means off. It also needs the hook registered as a `Stop` hook, see [`automation.md`](automation.md) | `session-start-vault-context` (`--remind`) |
 | `contextReadsRepoDoc` | `false` | If `true`, `/vault-context` also reads the current repo's whole doc at `reposPath`. Leave it `false` once `context.md` exists: the doc can be 60 KB or more, and `context.md` is the part a session needs | context |
 | `vaultSync` | `git` | How the vault reaches other machines. Changes only the closing reminder (`git` reminds you to commit and push) | log |
-| `vaultFormat` | *(unset)* | The layout the vault uses. `2` means one open-items file per author per repo (see [Format 2](#format-2-and-migrate-vault-format)). Unset means the original layout. Written by `migrate-vault-format`, not by hand | `migrate-vault-format` |
+| `vaultFormat` | *(unset)* | The layout the vault uses. `2` means one open-items file per author per repo (see [Format 2](#format-2-and-migrate-vault-format)). Unset means the original layout. Written by `migrate-vault-format`, not by hand | `migrate-vault-format`, session-start hook, context, log |
 | `backend` | detected | `rest-api` or `mcpvault`. Normally leave it out: the command works out which `obsidian` MCP server it has from the tools actually available, because it has to know the tool names before it can read this file at all. Set it only to override | all commands, `post-merge` |
 
 Not configurable, on every vault: **secrets are never written into a note**, even if one appears in the conversation.
@@ -112,7 +112,7 @@ bash ~/.claude/hook-templates/migrate-vault-format --dry-run      # report only
 bash ~/.claude/hook-templates/migrate-vault-format                # convert
 ```
 
-It takes the vault from `~/.claude/hook-configs/vault-root`, or from `--vault <path>`. For each author and repo it reads the open items from every note dated on that author's latest date for the repo, merges duplicates (keeping the earliest `opened` date; a line with none takes its note's date) and writes the open-items file. Old notes are never changed. An open-items file that already exists is kept, so a second run changes nothing.
+It takes the vault from `~/.claude/hook-configs/vault-root`, or from `--vault <path>`. For each author and repo it reads the open items from every note dated on that author's latest date for the repo, merges duplicates (keeping the earliest `opened` date; a line with none takes its note's date) and writes the open-items file. It carries only plain `- [ ]` lines in that section; anything else there, and any open box elsewhere in those notes, is listed as `left: <note>:<line>:` in both the dry run and the real run, for you to move by hand. Old notes are never changed. An open-items file that already exists is kept, so a second run changes nothing.
 
 - **Backup.** Before writing, it copies the daily-notes folder and `vault-config.md` to `<vault>-backup-format2-<timestamp>`, beside the vault and not inside it, so a synced vault does not sync the copy. A git vault is covered by its history as well.
 - **Marker last.** `vaultFormat: 2` is added only after every file has been written and counted, so a run that fails leaves the old layout readable. It checks that the items it built equal the items it expected, and stops without writing if not.
@@ -131,7 +131,7 @@ After converting, check two settings in `vault-config.md`, which the script poin
 
 ## Backends
 
-An **MCP backend** is the server that provides the `obsidian` MCP tools. Bedrock supports two. With MCPVault, use 0.20.0 or later (the installer configures `@latest`): `/vault-context <topic>` relies on its search line numbers to find the matching section.
+An **MCP backend** is the server that provides the `obsidian` MCP tools. Bedrock supports two. With MCPVault, use 0.20.0 or later (the installer pins 0.20.0, the version the command harness tests; a config that already exists is left as it is, so upgrade it by hand): `/vault-context <topic>` relies on its search line numbers to find the matching section.
 
 | | Local REST API plugin | MCPVault |
 |---|---|---|

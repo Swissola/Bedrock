@@ -147,6 +147,13 @@ test_mcpvault_config_generated_once() {
   echo '{"mine":true}' > "$cfg"
   bash "$INSTALLER" --prefix "$p/claude" --vault "$v" --backend mcpvault >/dev/null 2>&1
   assert_eq "mcpvault: an existing MCP config is never overwritten" "1" "$(grep -c '"mine"' "$cfg")"
+  local out
+  out=$(bash "$INSTALLER" --prefix "$p/claude" --vault "$v" --backend mcpvault 2>&1)
+  assert_contains "mcpvault: says a kept config is not on the tested version" "does not use MCPVault 0.20.0" "$out"
+  rm "$cfg"
+  bash "$INSTALLER" --prefix "$p/claude" --vault "$v" --backend mcpvault >/dev/null 2>&1
+  out=$(bash "$INSTALLER" --prefix "$p/claude" --vault "$v" --backend mcpvault 2>&1)
+  assert_eq "mcpvault: no version warning for a config on the tested version" "0" "$(printf '%s' "$out" | grep -c 'does not use MCPVault')"
   rm -rf "$p" "$v"
   return $?
 }
@@ -446,7 +453,7 @@ test_mcpvault_config_points_at_the_vault_and_is_exact() {
   local p v cfg; p=$(mktemp -d); v=$(mktemp -d); cfg="$p/claude/hook-configs/obsidian-mcp-config.json"
   bash "$INSTALLER" --prefix "$p/claude" --vault "$v" --backend mcpvault >/dev/null 2>&1
   assert_eq "mcpvault config: exact content, vault path last in args" \
-    "{\"mcpServers\":{\"obsidian\":{\"command\":\"npx\",\"args\":[\"-y\",\"@bitbonsai/mcpvault@latest\",\"$v\"]}}}" \
+    "{\"mcpServers\":{\"obsidian\":{\"command\":\"npx\",\"args\":[\"-y\",\"@bitbonsai/mcpvault@0.20.0\",\"$v\"]}}}" \
     "$(cat "$cfg" 2>/dev/null)"
   rm -rf "$p" "$v"
   return $?
