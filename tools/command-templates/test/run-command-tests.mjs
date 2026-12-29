@@ -521,7 +521,7 @@ const scenarios = [
     for (let i = 1; i <= 8; i++) files[`daily-notes/a${i}/2026-10-0${i}-widget-x.md`] = dnote(`FROB${i}`, '').replace('CTX-', 'frobnicate CTX-');
     const r = runCommand({ vault: mkVault(files), repo, template: 'vault-context', args: 'frobnicate' });
     check('read at most 5 daily notes', new Set(readPaths(r).filter((p) => p.startsWith('daily-notes/'))).size <= 5, readPaths(r).join(', '));
-    check('says how many more matched', /3 more|more/i.test(r.final), r.final.slice(0, 200));
+    check('says how many more matched', /\b3 (more|other)|\bthree (more|other)/i.test(r.final), r.final.slice(0, 200));
   } },
   { name: 'context: a topic search shows the section that matched', run() {
     const { repo } = mkRepo('widget');
@@ -542,6 +542,20 @@ const scenarios = [
     for (let i = 2; i <= 7; i++) files[`daily-notes/a${i}/2026-10-0${i}-widget-x.md`] = topicNote('Session', 'x', 'State: unrelated work.', '## What Was Done\nMentioned zorblatt once among many other unrelated words about something else entirely.\n');
     const r = runCommand({ vault: mkVault(files), repo, template: 'vault-context', args: 'zorblatt' });
     check('shows the older, stronger match', r.final.includes('MARKER-STRONG-9'), r.final.slice(0, 900));
+  } },
+  { name: 'context: a topic search reads the decisions when the word is first in what was done', run() {
+    const { repo } = mkRepo('widget');
+    const vault = mkVault({ ...DOCS, 'index.md': DEFAULT_HUB, 'daily-notes/a1/2026-10-01-widget-x.md': topicNote('Session', 'x', 'State: work finished.', '## What Was Done\nTuned the quibblet setting.\n\n## Decisions Made\nThe quibblet stays at four because of MARKER-WHY-6.\n') });
+    const r = runCommand({ vault, repo, template: 'vault-context', args: 'quibblet' });
+    check('shows the reason from the decisions', r.final.includes('MARKER-WHY-6'), r.final.slice(0, 900));
+  } },
+  { name: 'context: a topic search names a newer match it did not open', run() {
+    const { repo } = mkRepo('widget');
+    const files = { ...DOCS, 'index.md': DEFAULT_HUB };
+    for (let i = 1; i <= 5; i++) files[`daily-notes/a${i}/2026-09-0${i}-widget-x.md`] = topicNote('Session', 'x', 'State: zorblatt deletes the old files.', '## What Was Done\nzorblatt zorblatt zorblatt zorblatt zorblatt.\n');
+    files['daily-notes/a9/2026-11-20-widget-later.md'] = topicNote('Later', 'later', 'State: unrelated work.', '## What Was Done\nChanged many unrelated things over a long session, listed here at length so that this note ranks below the others: the logs, the alerts, the dashboard, the backups and the rest. Then zorblatt was changed to keep the old files.\n');
+    const r = runCommand({ vault: mkVault(files), repo, template: 'vault-context', args: 'zorblatt' });
+    check('names the newer note', r.final.includes('2026-11-20'), r.final.slice(-900));
   } },
   { name: 'context: a person as the argument gives their newest handoffs', run() {
     const { repo } = mkRepo('widget');

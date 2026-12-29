@@ -2913,6 +2913,16 @@ test_pointer_says_nothing_about_a_current_summary() {
   return 0
 }
 
+test_pointer_says_to_read_the_summary_first() {
+  local repo vault out
+  read -r repo vault <<< "$(ctx_fixture)"
+  write_note "$vault/daily-notes/alice/2026-10-05-widget-a.md" A
+  out=$(run_default_mode "$repo" "$vault")
+  assert_contains "the closing line agrees with the summary line" "Read the summary first" "$out"
+  assert_not_contains "it does not promise that /vault-context loads everything" "load them in full" "$out"
+  return 0
+}
+
 test_pointer_without_a_summary_names_only_the_repo_doc() {
   local repo vault out
   read -r repo vault <<< "$(ctx_fixture)"
@@ -2928,6 +2938,7 @@ test_pointer_names_the_summary_before_the_repo_doc
 test_pointer_reports_a_stale_summary
 test_pointer_says_nothing_about_a_current_summary
 test_pointer_without_a_summary_names_only_the_repo_doc
+test_pointer_says_to_read_the_summary_first
 
 echo "--- $PASS passed, $FAIL failed ---"
 [[ "$FAIL" -eq 0 ]]

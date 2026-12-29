@@ -249,7 +249,7 @@ test_vault_populate_prunes_and_splits_a_large_doc_safely() {
     assert_eq "/vault-populate says: $words" "yes" "$(grep -qF -- "$words" "$f" && echo yes || echo no)"
   done
   local ctx_t="$TOOLS_DIR/command-templates/vault-context.md" needle
-  for needle in 'limit: 10' 'pathPrefix' 'distinctive words' '1,000 characters'; do
+  for needle in 'limit: 10' 'pathPrefix' 'distinctive words' '1,000 characters' 'may supersede it' 'decisions and problems sections' 'answer from those passages alone and stop'; do
     assert_eq "/vault-context's topic search says: $needle" "yes" "$(grep -qF "$needle" "$ctx_t" && echo yes || echo no)"
   done
   assert_eq "a topic search opens only the matching page" "yes" "$(grep -qF 'only the page that covers the topic' "$TOOLS_DIR/command-templates/vault-context.md" && echo yes || echo no)"
