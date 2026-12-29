@@ -2859,6 +2859,18 @@ test_conflicts_flag_works_with_a_space_and_brackets_in_the_path() {
   return 0
 }
 
+test_conflicts_flag_looks_in_every_repo_folder_when_the_path_has_a_repo_token() {
+  local repo vault
+  repo=$(fx_repo widget); vault=$(fx_vault)
+  printf -- '---\ndailyNotesPath: daily-notes/{author}/{repo}\n---\n' > "$vault/vault-config.md"
+  mkdir -p "$vault/daily-notes/alice/widget" "$vault/daily-notes/alice/gadget"
+  echo "## Open" > "$vault/daily-notes/alice/widget/open-items-widget.md"
+  assert_eq "clean: none, naming the folder as configured" "Conflicts: none in daily-notes/alice/{repo}." "$(run_conflicts "$repo" "$vault")"
+  printf '<<<<<<< ours\n' > "$vault/daily-notes/alice/gadget/open-items-gadget.md"
+  assert_eq "another repo's folder is checked" "Conflict: daily-notes/alice/gadget/open-items-gadget.md has a sync-conflict copy or merge markers." "$(run_conflicts "$repo" "$vault")"
+  return 0
+}
+
 test_conflicts_flag_is_not_checked_without_a_user_name() {
   local repo vault
   read -r repo vault <<< "$(conflict_fixture)"
@@ -2880,6 +2892,7 @@ test_conflicts_flag_names_a_copy_with_no_main_file
 test_conflicts_flag_names_merge_markers_in_another_repo
 test_conflicts_flag_ignores_another_authors_file
 test_conflicts_flag_works_with_a_space_and_brackets_in_the_path
+test_conflicts_flag_looks_in_every_repo_folder_when_the_path_has_a_repo_token
 test_conflicts_flag_is_not_checked_without_a_user_name
 test_conflicts_flag_is_not_checked_when_the_folder_is_missing
 

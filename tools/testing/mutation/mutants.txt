@@ -159,7 +159,6 @@ post-merge@@pm27@@tools/hook-templates/post-merge@@s/grep -qx '## Pages \*'/fals
 pre-commit@@pc8@@tools/hook-templates/pre-commit@@s/-ne 1 \]\]/-ne 99 ]]/@@a real finding (exit 1) is reported as a scanner failure
 pre-commit@@pc9@@tools/hook-templates/pre-commit@@s/^        exit 1$/        exit 0/@@strict mode no longer blocks when the scanner itself failed
 session-start-vault-context@@cx31@@tools/hook-templates/session-start-vault-context@@s/POINTER_MAX_ITEMS:-3/POINTER_MAX_ITEMS:-9/@@the pointer lists nine open items, not three
-session-start-vault-context@@cx48@@tools/hook-templates/session-start-vault-context@@s/^    context_behind_line$/    :/@@the pointer no longer says the summary is stale
 session-start-vault-context@@cx32@@tools/hook-templates/session-start-vault-context@@s/Vault context pointer for/Vault context for/@@the pointer carries the full-output header, so /vault-context treats it as already loaded
 session-start-vault-context@@cx33@@tools/hook-templates/session-start-vault-context@@s#^  \[\[ "\$threshold" =~ \^\[1-9\]\[0-9\]\*\$ \]\] || return 0$#  :#@@--doc-behind runs with no setting, or a setting that is not a positive number
 session-start-vault-context@@cx34@@tools/hook-templates/session-start-vault-context@@s#^  if \[\[ ! "\$SRC_SHA" =~ \^\[0-9a-f\]{7,40}\$ \]\]; then SRC_STATE=odd#  if false; then SRC_STATE=odd#@@text that is not a hash is passed to git
@@ -176,6 +175,8 @@ session-start-vault-context@@cx44@@tools/hook-templates/session-start-vault-cont
 session-start-vault-context@@cx45@@tools/hook-templates/session-start-vault-context@@s#\&\& touch "\$REMIND_STATE" 2>/dev/null#\&\& :#@@the window is never recorded, so every turn reminds
 session-start-vault-context@@cx46@@tools/hook-templates/session-start-vault-context@@s#^  recent_within "\$REMIND_CHECKED" "\$check_every" \&\& return 1$#  :#@@a turn with nothing to say lists the notes every time
 session-start-vault-context@@cx47@@tools/hook-templates/session-start-vault-context@@s#\&\& touch "\$REMIND_CHECKED" 2>/dev/null#\&\& :#@@the look window is never recorded
+session-start-vault-context@@cx48@@tools/hook-templates/session-start-vault-context@@s/^    context_behind_line$/    :/@@the pointer no longer says the summary is stale
+session-start-vault-context@@cx49@@tools/hook-templates/session-start-vault-context@@s#^  pattern="\${pattern//\\{repo\\}/\*}"$#  :#@@--conflicts does not look in the repo folders when the notes path has a {repo} token
 session-start-vault-context@@f2a@@tools/hook-templates/session-start-vault-context@@s#case "\$name" in open-items-\*) return 0 ;; esac#case "$name" in open-items-NONE) return 0 ;; esac#@@an open-items file is read as a daily note
 session-start-vault-context@@f2b@@tools/hook-templates/session-start-vault-context@@s#compgen -G "\$(glob_escape .*\&\& return 0#:#@@a sync-conflict copy of an open-items file no longer hides its items
 session-start-vault-context@@f2c@@tools/hook-templates/session-start-vault-context@@s#grep -q '^<<<<<<< ' "\$file" 2>/dev/null \&\& return 0#:#@@merge markers in an open-items file no longer hide its items
