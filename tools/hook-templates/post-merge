@@ -262,6 +262,8 @@ if [ -f "$FAILURES_LOG" ]; then
     total_lines=$(wc -l < "$FAILURES_LOG" | tr -d ' ')
     seen_lines=0
     [ -f "$SEEN_MARKER" ] && seen_lines=$(cat "$SEEN_MARKER")
+    # An empty or damaged marker would break the -gt below and hide the failures.
+    case "$seen_lines" in ''|*[!0-9]*) seen_lines=0 ;; *) ;; esac
     if [ "$total_lines" -gt "$seen_lines" ]; then
         echo "--- Unacknowledged hook failures (see $FAILURES_LOG) ---"
         tail -n "+$((seen_lines + 1))" "$FAILURES_LOG"
