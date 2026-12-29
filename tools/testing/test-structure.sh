@@ -187,7 +187,7 @@ test_the_example_wiki_config_is_valid_json_with_the_keys_the_script_reads() {
 # The vault commands moved to version 4 with per-repo notes (see the design in docs/superpowers/specs).
 test_vault_command_templates_carry_the_expected_versions() {
   local pair n want v
-  for pair in vault-log:14 vault-context:13 vault-populate:8; do
+  for pair in vault-log:14 vault-context:13 vault-populate:9; do
     n="${pair%%:*}"; want="${pair##*:}"
     v="$(grep -o 'bedrock-template: [a-z-]*, version [0-9]*' "$TOOLS_DIR/command-templates/$n.md" | head -n1 | sed -E 's/.*version //')"
     assert_eq "$n.md is at version $want" "$want" "$v"
@@ -242,6 +242,7 @@ test_vault_populate_documents_context_only_and_the_documented_repo_exception() {
 # Splitting a large repo doc is prompt text too. These are the words its safety rests on: nothing is
 # split without a yes, no page is overwritten unless it is one of ours, and the stamp goes last.
 test_vault_populate_prunes_and_splits_a_large_doc_safely() {
+  assert_eq "vault-populate asks which decisions still apply" "yes" "$(grep -qF 'ask which still apply' "$TOOLS_DIR/command-templates/vault-populate.md" && echo yes || echo no)"
   local f="$TOOLS_DIR/command-templates/vault-populate.md" words
   for words in 'how the system works now' 'keep every one' 'if you cannot show it, keep it' 'word for word to a `history.md` page' 'tags: [repo-page, <repo name>]' \
     '## Pages' 'Never write an existing file that lacks the `repo-page` tag' 'wait for a yes' \
@@ -321,7 +322,7 @@ test_vault_command_templates_stay_under_their_line_ceilings() {
     assert_eq "$n.md is within $max lines (it has $lines)" "yes" "$([[ "$lines" -le "$max" ]] && echo yes || echo no)"
   done
   # Lines can be any length, so the running cost is held by size as well. Line endings are not counted.
-  for pair in vault-log:15000 vault-context:9400 vault-populate:10200; do
+  for pair in vault-log:15000 vault-context:9400 vault-populate:10350; do
     n="${pair%%:*}"; max="${pair##*:}"
     bytes="$(tr -d '\r' < "$TOOLS_DIR/command-templates/$n.md" | wc -c | tr -d ' ')"
     assert_eq "$n.md is within $max bytes (it has $bytes)" "yes" "$([[ "$bytes" -le "$max" ]] && echo yes || echo no)"

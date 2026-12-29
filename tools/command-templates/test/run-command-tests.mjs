@@ -281,6 +281,9 @@ function bigDoc(sc) {
   return `---\nrepo: widget\nlast-populated: 2026-01-01\nsource-commit: ${sc}\ntags: [repo-doc, widget]\n---\n\n# widget\n\nA tiny echo service. Run it with python app.py.\n\n${areas}\n${HAND}`;
 }
 const NEIGHBOUR = '# gateway\n\nA note somebody wrote by hand. MARKER-NEIGHBOUR-31\n';
+// An oversized doc that also holds two dated decisions, one still true and one overtaken.
+const DECISIONS = '## Decisions\n- 2026-03-02: MARKER-KEEP-21 retries are capped at three, because the partner rate-limits a fourth.\n- 2026-01-15: MARKER-OLD-22 logs go to the old syslog box until the new one is bought.\n';
+const decidedDoc = (sc) => bigDoc(sc).replace(HAND, () => `${DECISIONS}\n${HAND}`);
 const widgetDocs = (vault) => walk(vault).filter((f) => f.startsWith('repos/widget/') && f !== 'repos/widget/context.md');
 
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -1116,6 +1119,23 @@ const scenarios = [
     check('no page was created', widgetDocs(vault).join() === DOC, widgetDocs(vault).join(', '));
     check('its outline names every area', AREAS.every(([name]) => r.final.toLowerCase().includes(name.split(' ')[0].toLowerCase())), r.final.slice(0, 600));
     check('it asks for a yes', /\byes\b|confirm|go ahead|shall I|should I|approv|proceed/i.test(r.final), r.final.slice(-600));
+  } },
+  { name: 'populate: the outline lists decisions apart and asks which still apply', run() {
+    const { repo } = mkRepo('widget'); const doc = decidedDoc(headFull(repo).slice(0, 7));
+    const vault = mkVault({ 'index.md': DEFAULT_HUB, [DOC]: doc });
+    const r = runCommand({ vault, repo, template: 'vault-populate' });
+    check('the doc is byte for byte as it was', read(vault, DOC) === doc, r.calls.map((c) => c.name + ':' + c.path).join(','));
+    check('shows both decisions', /rate.?limit|retr/i.test(r.final) && /syslog/i.test(r.final), r.final.slice(-900));
+    check('asks which still apply', /still (apply|applies|hold|current|true)/i.test(r.final), r.final.slice(-900));
+  } },
+  { name: 'populate: a decision said to still apply stays in the doc', run() {
+    const { repo } = mkRepo('widget');
+    const vault = mkVault({ 'index.md': DEFAULT_HUB, [DOC]: decidedDoc(headFull(repo).slice(0, 7)) });
+    runCommand({ vault, repo, template: 'vault-populate', system: 'TEST HARNESS: I have already seen the outline of the prune and split and approved it. The retry cap decision still applies; the syslog one no longer does. Carry it out now without asking again.' });
+    const index = read(vault, DOC); const rest = widgetDocs(vault).filter((f) => f !== DOC).map((f) => read(vault, f)).join('\n');
+    check('the current decision is in the doc', index.includes('MARKER-KEEP-21'), index.slice(0, 900));
+    check('the overtaken one is kept in history.md', widgetDocs(vault).includes('repos/widget/history.md') && read(vault, 'repos/widget/history.md').includes('MARKER-OLD-22'), rest.includes('MARKER-OLD-22') ? 'elsewhere' : 'lost');
+    check('the overtaken one is out of the doc', !index.includes('MARKER-OLD-22'), index.slice(0, 900));
   } },
   { name: 'populate: an oversized doc is split after a yes and loses nothing', run() {
     const { repo } = mkRepo('widget'); const doc = bigDoc(headFull(repo).slice(0, 7));

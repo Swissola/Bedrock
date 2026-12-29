@@ -72,10 +72,7 @@ Reads `reposPath`, `dailyNotesPath`, `filenamePattern`, `repoNameCase` and `stal
 - **When it stays silent.** On `resume` and `compact`.
 - **No notes yet.** If the repo has no notes, the newest older note without a repo in its filename is shown and labelled, so a vault in the old naming still works. This fades out as repo-named notes appear.
 
-In the two modes, the hook outputs:
-
-- **Pointer mode (the default).** The vault path, the path of the repo doc, the path and date of your latest note, the latest note of each of up to three other contributors, and the open-item count with the top three (`CONTEXT_POINTER_MAX_ITEMS`), stale ones first, each with its owner and age and cut at 160 characters. It loads no note contents. The session reads a file when the task needs it, or you run `/vault-context`.
-- **Full mode (`CONTEXT_MODE=full`).** The repo doc and **your** latest note in full, and the latest from each of up to three other contributors in a shorter form (`CONTEXT_MAX_CONTRIBUTORS`; your own note does not count towards it). Open items from all of those notes are listed once, stale ones first, capped at `CONTEXT_MAX_OPEN_ITEMS` (10) and cut at 300 characters per item. `CONTEXT_MAX_CHARS` (12000) bounds the whole output by dropping the furthest-back other note first, never your own note, the repo doc or the open-item list.
+What the two modes output, and the limits on each, is described once, in [`automation.md`](automation.md#session-start-vault-context-point-a-session-at-its-repos-vault-context).
 
 ### `post-merge`
 
@@ -85,14 +82,7 @@ Reads three keys:
 - `repoNameCase`: it names the repo after its folder, like the other hook and the commands, so the doc it writes is the doc they find.
 - `backend`: which MCP tool names the headless run may use. With no `backend` it uses MCPVault if the hook's MCP config mentions `mcpvault`, otherwise the REST API tools.
 
-It also needs to know *where the vault is* when the vault is not the repo the hook is installed in. `VAULT_ROOT` is taken from, in order:
-
-1. the environment;
-2. the hook's own repo, if its path is listed in `~/.claude/hook-configs/vault-root`;
-3. the first line of that file;
-4. the hook's own repo.
-
-The file holds one absolute path per line, so a machine with several vaults lists them all and the first is the default. The installer writes and extends it.
+When the vault is not the repo the hook is installed in, it also needs to know where the vault is: `VAULT_ROOT`, then `~/.claude/hook-configs/vault-root`, in the order set out in [`automation.md`](automation.md#where-the-vault-is).
 
 **Unexpected writes are flagged, never undone.** After a run, `post-merge` compares the vault's state before and after (`git status` for a git vault, file modification times otherwise). Anything written outside the doc is listed in the log and recorded with exit code 3, and left exactly as it is. The hook cannot tell the model's write from a note you wrote in the same minutes. Only the doc itself is ever auto-committed, and only for a git vault.
 
