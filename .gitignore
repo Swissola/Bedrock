@@ -60,6 +60,9 @@ Thumbs.db
 *.mov
 *.wmv
 
+# Results the command harness records, for --failed
+tools/command-templates/test/.results.jsonl
+
 # Local plan-execution workspace
 .superpowers/
 

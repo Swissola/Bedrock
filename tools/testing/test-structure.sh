@@ -303,6 +303,13 @@ test_the_installer_pins_the_mcpvault_version_the_harness_tests() {
 
 # A command template is a prompt read in full on every run, so its length is a running cost:
 # each has a line ceiling (the version 3 length plus about 40%). Tighten wording before raising one.
+# The command harness records each scenario so that a rerun repeats only what has not passed.
+test_the_harness_results_file_logic() {
+  if ! command -v node >/dev/null 2>&1; then skip "harness results test (node not installed)"; return 0; fi
+  assert_eq "results.test.mjs passes" "results: all assertions passed" "$(node "$TOOLS_DIR/command-templates/test/results.test.mjs" 2>&1 | tail -n 1)"
+  return 0
+}
+
 test_vault_command_templates_stay_under_their_line_ceilings() {
   local pair n max lines
   for pair in vault-log:109 vault-context:51 vault-populate:46; do
@@ -487,6 +494,7 @@ test_vault_commands_pre_approve_exactly_the_hook_command_they_run
 test_vault_command_templates_carry_the_expected_versions
 test_the_open_item_limit_is_the_same_in_the_hook_and_the_templates
 test_vault_command_templates_stay_under_their_line_ceilings
+test_the_harness_results_file_logic
 test_the_installer_pins_the_mcpvault_version_the_harness_tests
 test_vault_log_note_template_starts_with_the_handoff
 test_vault_populate_documents_context_only_and_the_documented_repo_exception
