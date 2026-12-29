@@ -187,7 +187,7 @@ test_the_example_wiki_config_is_valid_json_with_the_keys_the_script_reads() {
 # The vault commands moved to version 4 with per-repo notes (see the design in docs/superpowers/specs).
 test_vault_command_templates_carry_the_expected_versions() {
   local pair n want v
-  for pair in vault-log:13 vault-context:10 vault-populate:6; do
+  for pair in vault-log:13 vault-context:11 vault-populate:6; do
     n="${pair%%:*}"; want="${pair##*:}"
     v="$(grep -o 'bedrock-template: [a-z-]*, version [0-9]*' "$TOOLS_DIR/command-templates/$n.md" | head -n1 | sed -E 's/.*version //')"
     assert_eq "$n.md is at version $want" "$want" "$v"
@@ -252,6 +252,7 @@ test_vault_populate_prunes_and_splits_a_large_doc_safely() {
   for needle in 'limit: 10' 'pathPrefix' 'distinctive words' '1,000 characters' 'may supersede it' 'decisions and problems sections' 'answer from those passages alone and stop'; do
     assert_eq "/vault-context's topic search says: $needle" "yes" "$(grep -qF "$needle" "$ctx_t" && echo yes || echo no)"
   done
+  assert_eq "/vault-context runs each freshness check as its own call" "yes" "$(grep -qF 'each as its own call, exactly as written' "$TOOLS_DIR/command-templates/vault-context.md" && echo yes || echo no)"
   assert_eq "a topic search opens only the matching page" "yes" "$(grep -qF 'only the page that covers the topic' "$TOOLS_DIR/command-templates/vault-context.md" && echo yes || echo no)"
   return 0
 }
