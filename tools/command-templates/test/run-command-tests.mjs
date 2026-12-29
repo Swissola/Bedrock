@@ -548,6 +548,16 @@ const scenarios = [
     const r = runCommand({ vault: mkVault(files), repo, template: 'vault-context', args: 'pipeline quibblet' });
     check('shows the passage holding the telling word', r.final.includes('MARKER-LATE-8'), r.final.slice(0, 900));
   } },
+  { name: 'context: a topic search skips the folders named in searchExclude', run() {
+    const { repo } = mkRepo('widget');
+    const vault = mkVault({ ...DOCS, 'index.md': DEFAULT_HUB, 'vault-config.md': '---\nsearchExclude: [manuals]\n---\n',
+      'manuals/guide.md': topicNote('Guide', 'guide', 'State: MARKER-MANUAL-3.', '## What Was Done\nflimflam flimflam flimflam flimflam.\n'),
+      'daily-notes/a1/2026-10-01-widget-x.md': topicNote('Session', 'x', 'State: MARKER-WORK-5.', '## What Was Done\nTuned flimflam.\n') });
+    const r = runCommand({ vault, repo, template: 'vault-context', args: 'flimflam' });
+    check('shows the match outside the excluded folder', r.final.includes('flimflam') && readPaths(r).some((p) => p.startsWith('daily-notes/a1/')), readPaths(r).join(', '));
+    check('did not read the excluded note', !readPaths(r).includes('manuals/guide.md'), readPaths(r).join(', '));
+    check('shows nothing from it', !r.final.includes('MARKER-MANUAL-3') && !r.final.includes('manuals/guide'), r.final.slice(0, 700));
+  } },
   { name: 'context: a topic search keeps the order the server ranks in', run() {
     const { repo } = mkRepo('widget');
     const files = { ...DOCS, 'index.md': DEFAULT_HUB, 'daily-notes/a1/2026-09-01-widget-x.md': topicNote('Session', 'x', 'State: zorblatt rebuilt, MARKER-STRONG-9.', '## What Was Done\nzorblatt zorblatt zorblatt zorblatt zorblatt zorblatt.\n') };

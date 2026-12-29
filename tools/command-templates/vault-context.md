@@ -3,7 +3,7 @@ description: Catch up on the vault — the repo summary, the latest handoffs and
 argument-hint: [optional topic or person to focus on]
 allowed-tools: Bash(bash "$HOME/.claude/hook-templates/session-start-vault-context.sh" --freshness), PowerShell(bash "$HOME/.claude/hook-templates/session-start-vault-context.sh" --freshness)
 ---
-<!-- bedrock-template: vault-context, version 12 -->
+<!-- bedrock-template: vault-context, version 13 -->
 
 See `runbooks/using-the-vault.md` in the vault, section 1, for the manual version of this workflow; this command automates it. Optional per-vault settings live in `vault-config.md` at the vault root; with none, every setting takes its default.
 
@@ -31,6 +31,7 @@ If you have neither set of tools, stop and say so.
 | `repoNameCase` | `lower` | `lower`: the repo name used for `{repo}` is lowercased. `keep`: used exactly as the repo's folder is named. |
 | `contextReadsRepoDoc` | `false` | If `true`, also read the current repo's full doc at `reposPath` when it exists |
 | `staleOpenItemDays` | `30` | An open item older than this many days is flagged stale |
+| `searchExclude` | *(none)* | A list of folders a topic search skips |
 
 ## Steps
 
@@ -38,7 +39,7 @@ If you have neither set of tools, stop and say so.
 2. **Check the layout.** If `vaultFormat` is not `2`, say the vault is in the old layout, offer to run `migrate-vault-format` (the command templates must be updated first), and stop.
 3. **Do not reload what is already here.** If this conversation already holds the `session-start-vault-context` hook's output for this repo (a block starting `--- Vault context for <repo> (auto-loaded) ---`; a block starting `--- Vault context pointer for` only names files and does not count as loaded, but it does name the notes to read, see step 6), say so and use it as it is: that full block already holds the handoffs and the open items, so read no note and no open-items file again. Read only `context.md` (the block does not hold it), run the freshness checks in step 7, and go to step 9. Load more only for a topic search.
 4. **With an argument** ("$ARGUMENTS", a topic or a person), load only what matches, then answer from those passages alone and stop: no freshness lines, no open items, no closing line. An argument naming a contributor: their newest 5 notes, most recent first, each trimmed to its `Handoff` section (`Context for Future Sessions` in a note that has none), and how many more there are.
-   - **A topic:** search the whole vault, the one case where crossing repos is wanted, for the topic's distinctive words only, as any one word matches. `mcpvault`: `search_notes` with `limit: 10`, frontmatter not searched. `rest-api`: the plugin's search. Keep the server's order, never re-sort by date, and skip `vault-config.md` and any path containing `.sync-conflict-`.
+   - **A topic:** search the whole vault, the one case where crossing repos is wanted, for the topic's distinctive words only, as any one word matches. `mcpvault`: `search_notes` with `limit: 10`, frontmatter not searched. `rest-api`: the plugin's search. Skip the `searchExclude` folders: on `mcpvault` pass them as `excludePaths` in every `search_notes` call, on `rest-api` drop their results unread. Keep the server's order, never re-sort by date, and skip `vault-config.md` and any path containing `.sync-conflict-`.
    - Read the repo doc at `reposPath` if it exists; if it has a `## Pages` table, then open only the page that covers the topic.
    - **Find the section** in each of the first 5 other notes, closed items included. Make each kind of call for all 5 in one message: the searches, then the outlines, then the reads. `mcpvault`: `search_notes` again with only the most distinctive word, `pathPrefix` set to that note's own path and `limit: 1`; take its `ln`, or the first search's if it finds nothing. Then `get_note_outline` and `read_note_lines`: at most 20 lines of the section holding `ln`, from no earlier than its heading and no more than 3 lines before `ln`; in an `open-items-*` file, line `ln` alone. If `ln` is 0 or above the first `##`, take `## Handoff` instead. That search gives only the first place a note mentions the word, and `## What Was Done` comes first, so when that is the section found in either of the first 2 notes, also read that note's decisions and problems sections (one `read_note_lines` across both) and show what they say about the topic, in preference to what was done. `rest-api`: read the note and quote only the matching section.
    - Show each as its path, section heading and at most 1,000 characters, then say how many more matched ("at least" that many when the search returned 10). Give each fact with its note's date, never as how things are now. If a match you did not open is a daily note newer than the best match, name it by path and say it may supersede it.
