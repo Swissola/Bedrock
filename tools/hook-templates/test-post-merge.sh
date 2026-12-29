@@ -945,6 +945,7 @@ test_source_commit_stays_when_the_doc_did_not_cover_the_start_of_the_pull() {
     echo "unread" >> "$FX_REPO/README.md"; git -C "$FX_REPO" commit -aq -m "never read by the hook"
     [[ "$kind" = behind ]] && stamp_doc "$behind"
     [[ "$kind" = unknown ]] && stamp_doc 0000000
+    [[ "$kind" = none ]] && assert_eq "none: the fixture doc has no source-commit" "0" "$(grep -c '^source-commit:' "$FX_VAULT/repos/$REPO_NAME/index.md")"
     make_capturing_claude "$FX_BIN" "stub done" "$INDEX_CONTENT"
     echo "$CHANGE_MSG" >> "$FX_REPO/README.md"
     git -C "$FX_REPO" commit -aq -m "$CHANGE_MSG"

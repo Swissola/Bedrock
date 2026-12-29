@@ -291,18 +291,18 @@ test_the_open_item_limit_is_the_same_in_the_hook_and_the_templates() {
   return 0
 }
 
-# A command template is a prompt read in full on every run, so its length is a running cost:
-# each has a line ceiling (the version 3 length plus about 40%). Tighten wording before raising one.
 # Topic search and /vault-log depend on how this server behaves, so what is installed is what was tested.
 test_the_installer_pins_the_mcpvault_version_the_harness_tests() {
   local tested installed
   tested="$(sed -n "s/^const MCPVAULT_VERSION = '\([0-9.]*\)';.*/\1/p" "$TOOLS_DIR/command-templates/test/run-command-tests.mjs")"
-  installed="$(sed -n 's#.*@bitbonsai/mcpvault@\([0-9a-z.]*\)".*#\1#p' "$TOOLS_DIR/install-claude-config.sh")"
+  installed="$(sed -n 's/^MCPVAULT_VERSION="\([0-9a-z.]*\)".*/\1/p' "$TOOLS_DIR/install-claude-config.sh")"
   assert_eq "the harness names a version" "yes" "$([[ -n "$tested" ]] && echo yes || echo no)"
   assert_eq "the installer writes that version" "$tested" "$installed"
   return 0
 }
 
+# A command template is a prompt read in full on every run, so its length is a running cost:
+# each has a line ceiling (the version 3 length plus about 40%). Tighten wording before raising one.
 test_vault_command_templates_stay_under_their_line_ceilings() {
   local pair n max lines
   for pair in vault-log:109 vault-context:51 vault-populate:46; do

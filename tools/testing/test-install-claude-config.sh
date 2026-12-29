@@ -147,6 +147,13 @@ test_mcpvault_config_generated_once() {
   echo '{"mine":true}' > "$cfg"
   bash "$INSTALLER" --prefix "$p/claude" --vault "$v" --backend mcpvault >/dev/null 2>&1
   assert_eq "mcpvault: an existing MCP config is never overwritten" "1" "$(grep -c '"mine"' "$cfg")"
+  local out
+  out=$(bash "$INSTALLER" --prefix "$p/claude" --vault "$v" --backend mcpvault 2>&1)
+  assert_contains "mcpvault: says a kept config is not on the tested version" "does not use MCPVault 0.20.0" "$out"
+  rm "$cfg"
+  bash "$INSTALLER" --prefix "$p/claude" --vault "$v" --backend mcpvault >/dev/null 2>&1
+  out=$(bash "$INSTALLER" --prefix "$p/claude" --vault "$v" --backend mcpvault 2>&1)
+  assert_eq "mcpvault: no version warning for a config on the tested version" "0" "$(printf '%s' "$out" | grep -c 'does not use MCPVault')"
   rm -rf "$p" "$v"
   return $?
 }

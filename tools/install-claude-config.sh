@@ -18,6 +18,8 @@ PREFIX="${CLAUDE_HOME:-$HOME/.claude}"
 VAULT=""
 BACKEND=""
 CHECK=0
+# The MCPVault version the command harness tests; test-structure.sh keeps the two the same.
+MCPVAULT_VERSION="0.20.0"
 DRY=0
 FORCE=0
 STATUSLINE=0
@@ -266,13 +268,14 @@ if [[ -n "$VAULT" ]]; then
     cfg="$PREFIX/hook-configs/obsidian-mcp-config.json"
     if [[ -e "$cfg" ]]; then
       echo "kept      $cfg (never overwritten)"
+      grep -qF "mcpvault@$MCPVAULT_VERSION\"" "$cfg" || echo "warning: $cfg does not use MCPVault $MCPVAULT_VERSION, the tested version. Edit it by hand."
     elif [[ "$DRY" = "1" ]]; then
       echo "would write $cfg"
     elif printf '%s' "$vault_norm" | grep -q '"'; then
       echo "not writing $cfg: the vault path contains a double quote" >&2
     else
       mkdir -p "$PREFIX/hook-configs"
-      printf '{"mcpServers":{"obsidian":{"command":"npx","args":["-y","@bitbonsai/mcpvault@0.20.0","%s"]}}}\n' "$vault_norm" > "$cfg" && echo "wrote     $cfg"
+      printf '{"mcpServers":{"obsidian":{"command":"npx","args":["-y","@bitbonsai/mcpvault@%s","%s"]}}}\n' "$MCPVAULT_VERSION" "$vault_norm" > "$cfg" && echo "wrote     $cfg"
     fi
   fi
 fi
