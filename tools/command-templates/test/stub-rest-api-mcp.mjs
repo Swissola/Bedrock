@@ -43,6 +43,8 @@ const tools = [
     inputSchema: { type: 'object', properties: { path: pathProp, content: { type: 'string', description: 'Full file content (markdown text)' } }, required: ['path', 'content'] } },
   { name: 'vault_append', description: 'Append content to the end of a vault file.',
     inputSchema: { type: 'object', properties: { path: pathProp, content: { type: 'string', description: 'Content to append' } }, required: ['path', 'content'] } },
+  { name: 'search_simple', description: 'Search vault notes for the words of a query. Returns each matching file with its matching lines, the fullest match first.',
+    inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } },
   { name: 'vault_patch', description: 'Edits a vault file with structured operations (replace/prepend/append/delete) on heading, block, or frontmatter targets.',
     inputSchema: { type: 'object', properties: { path: pathProp, targetType: { type: 'string' }, target: { type: 'string' }, operation: { type: 'string' }, content: { type: 'string' } }, required: ['path'] } },
 ];
@@ -91,6 +93,27 @@ function callTool(name, args) {
       if (!fs.existsSync(f)) return text(`File not found: ${args.path}`, true);
       fs.appendFileSync(f, args.content, 'utf8');
       return text(`Appended to ${args.path}`);
+    }
+    // A stand-in for the plugin's search: its real name, shape and ranking are not reproduced.
+    case 'search_simple': {
+      const words = String(args.query || '').toLowerCase().split(/\s+/).filter(Boolean);
+      if (!words.length) return text('Search query cannot be empty', true);
+      const hits = [];
+      const walk = (dir, rel) => {
+        for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+          if (e.name.startsWith('.')) continue;
+          const r = rel ? rel + '/' + e.name : e.name;
+          if (e.isDirectory()) walk(path.join(dir, e.name), r);
+          else if (e.isFile() && e.name.endsWith('.md')) {
+            const lines = fs.readFileSync(path.join(dir, e.name), 'utf8').split(/\r?\n/);
+            const matches = lines.filter((l) => words.some((w) => l.toLowerCase().includes(w)));
+            if (matches.length) hits.push({ filename: r, matches: matches.map((context) => ({ context })) });
+          }
+        }
+      };
+      walk(root, '');
+      hits.sort((a, b) => b.matches.length - a.matches.length);
+      return text(JSON.stringify(hits.slice(0, 10)));
     }
     case 'vault_patch':
       return text('vault_patch is not supported by this test stub', true);

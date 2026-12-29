@@ -2787,5 +2787,175 @@ test_sizes_checks_generated_pages_and_no_other_neighbour
 test_sizes_counts_only_your_own_long_open_lines
 test_sizes_reads_a_flat_vault_and_needs_no_repo_doc
 
+# --- `--conflicts`: open-items files that must not be written ----------------
+
+run_conflicts() {
+  local repo="$1" vault="$2"; shift 2
+  ( cd "$repo" && env VAULT_ROOT="$vault" "$@" bash "$HOOK_SCRIPT" --conflicts 2>&1 < /dev/null )
+  return 0
+}
+
+# A repo, a vault, and alice's open-items file for widget. Prints "repo vault".
+conflict_fixture() {
+  local repo vault
+  repo=$(fx_repo widget); vault=$(fx_vault)
+  mkdir -p "$vault/daily-notes/alice"
+  echo "## Open" > "$vault/daily-notes/alice/open-items-widget.md"
+  echo "$repo $vault"
+  return 0
+}
+
+COPY_NAME="open-items-widget.sync-conflict-20261228-101010-ABCDEFG.md"
+CONFLICT_LINE="Conflict: daily-notes/alice/open-items-widget.md has a sync-conflict copy or merge markers."
+
+test_conflicts_flag_says_none_and_names_the_folder() {
+  local repo vault
+  read -r repo vault <<< "$(conflict_fixture)"
+  assert_eq "clean: none, naming the folder" "Conflicts: none in daily-notes/alice." "$(run_conflicts "$repo" "$vault")"
+  return 0
+}
+
+test_conflicts_flag_names_a_sync_conflict_copy() {
+  local repo vault
+  read -r repo vault <<< "$(conflict_fixture)"
+  echo x > "$vault/daily-notes/alice/$COPY_NAME"
+  assert_eq "a conflict copy is named once" "$CONFLICT_LINE" "$(run_conflicts "$repo" "$vault")"
+  return 0
+}
+
+test_conflicts_flag_names_a_copy_with_no_main_file() {
+  local repo vault
+  read -r repo vault <<< "$(conflict_fixture)"
+  mv "$vault/daily-notes/alice/open-items-widget.md" "$vault/daily-notes/alice/$COPY_NAME"
+  assert_eq "an orphaned copy is named" "$CONFLICT_LINE" "$(run_conflicts "$repo" "$vault")"
+  return 0
+}
+
+test_conflicts_flag_names_merge_markers_in_another_repo() {
+  local repo vault
+  read -r repo vault <<< "$(conflict_fixture)"
+  printf '<<<<<<< ours\n' > "$vault/daily-notes/alice/open-items-gadget.md"
+  assert_eq "another repo's file with markers is named" "Conflict: daily-notes/alice/open-items-gadget.md has a sync-conflict copy or merge markers." "$(run_conflicts "$repo" "$vault")"
+  return 0
+}
+
+test_conflicts_flag_ignores_another_authors_file() {
+  local repo vault
+  read -r repo vault <<< "$(conflict_fixture)"
+  mkdir -p "$vault/daily-notes/bob"
+  echo x > "$vault/daily-notes/bob/$COPY_NAME"
+  assert_eq "bob's conflict is not yours" "Conflicts: none in daily-notes/alice." "$(run_conflicts "$repo" "$vault")"
+  return 0
+}
+
+test_conflicts_flag_works_with_a_space_and_brackets_in_the_path() {
+  local repo vault
+  repo=$(fx_repo widget); vault="$(fx_dir)/v [1]"
+  mkdir -p "$vault/In box/daily-notes"
+  printf -- '---\ndailyNotesPath: In box/daily-notes\n---\n' > "$vault/vault-config.md"
+  echo x > "$vault/In box/daily-notes/open-items-widget.md"
+  echo x > "$vault/In box/daily-notes/$COPY_NAME"
+  assert_eq "found under a path with a space and brackets" "Conflict: In box/daily-notes/open-items-widget.md has a sync-conflict copy or merge markers." "$(run_conflicts "$repo" "$vault")"
+  return 0
+}
+
+test_conflicts_flag_looks_in_every_repo_folder_when_the_path_has_a_repo_token() {
+  local repo vault
+  repo=$(fx_repo widget); vault=$(fx_vault)
+  printf -- '---\ndailyNotesPath: daily-notes/{author}/{repo}\n---\n' > "$vault/vault-config.md"
+  mkdir -p "$vault/daily-notes/alice/widget" "$vault/daily-notes/alice/gadget"
+  echo "## Open" > "$vault/daily-notes/alice/widget/open-items-widget.md"
+  assert_eq "clean: none, naming the folder as configured" "Conflicts: none in daily-notes/alice/{repo}." "$(run_conflicts "$repo" "$vault")"
+  printf '<<<<<<< ours\n' > "$vault/daily-notes/alice/gadget/open-items-gadget.md"
+  assert_eq "another repo's folder is checked" "Conflict: daily-notes/alice/gadget/open-items-gadget.md has a sync-conflict copy or merge markers." "$(run_conflicts "$repo" "$vault")"
+  return 0
+}
+
+test_conflicts_flag_is_not_checked_without_a_user_name() {
+  local repo vault
+  read -r repo vault <<< "$(conflict_fixture)"
+  git -C "$repo" config --unset user.name
+  assert_eq "no name: not checked" "Conflicts: not checked, no git user.name." "$(run_conflicts "$repo" "$vault" GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null)"
+  return 0
+}
+
+test_conflicts_flag_is_not_checked_when_the_folder_is_missing() {
+  local repo vault
+  repo=$(fx_repo widget); vault=$(fx_vault)
+  assert_eq "no folder: not checked" "Conflicts: not checked, the folder daily-notes/alice does not exist." "$(run_conflicts "$repo" "$vault")"
+  return 0
+}
+
+test_conflicts_flag_says_none_and_names_the_folder
+test_conflicts_flag_names_a_sync_conflict_copy
+test_conflicts_flag_names_a_copy_with_no_main_file
+test_conflicts_flag_names_merge_markers_in_another_repo
+test_conflicts_flag_ignores_another_authors_file
+test_conflicts_flag_works_with_a_space_and_brackets_in_the_path
+test_conflicts_flag_looks_in_every_repo_folder_when_the_path_has_a_repo_token
+test_conflicts_flag_is_not_checked_without_a_user_name
+test_conflicts_flag_is_not_checked_when_the_folder_is_missing
+
+# --- the pointer names the repo summary first, and says when it is stale -------
+
+SUMMARY_LINE="Summary (read first): repos/widget/context.md"
+
+test_pointer_names_the_summary_before_the_repo_doc() {
+  local repo vault out
+  read -r repo vault <<< "$(ctx_fixture)"
+  out=$(run_default_mode "$repo" "$vault")
+  assert_eq "the summary line comes just before the repo doc" "$SUMMARY_LINE|Repo doc: repos/widget/index.md" "$(printf '%s\n' "$out" | grep -E '^(Summary|Repo doc:)' | paste -sd '|' -)"
+  return 0
+}
+
+test_pointer_reports_a_stale_summary() {
+  local repo vault out
+  read -r repo vault <<< "$(ctx_fixture)"
+  add_commits "$repo" 10
+  out=$(run_default_mode "$repo" "$vault")
+  assert_contains "a stale summary is reported" "Repo summary: 10 commits behind the code" "$out"
+  return 0
+}
+
+test_pointer_says_nothing_about_a_current_summary() {
+  local repo vault out
+  read -r repo vault <<< "$(ctx_fixture)"
+  out=$(run_default_mode "$repo" "$vault")
+  assert_contains "the summary is named" "$SUMMARY_LINE" "$out"
+  assert_not_contains "nothing about being behind" "Repo summary:" "$out"
+  return 0
+}
+
+test_pointer_says_to_read_the_summary_first() {
+  local repo vault out
+  read -r repo vault <<< "$(ctx_fixture)"
+  write_note "$vault/daily-notes/alice/2026-10-05-widget-a.md" A
+  out=$(run_default_mode "$repo" "$vault")
+  assert_contains "the closing line agrees with the summary line" "Read the summary first" "$out"
+  assert_not_contains "it does not promise that /vault-context loads everything" "load them in full" "$out"
+  return 0
+}
+
+test_pointer_without_a_summary_names_only_the_repo_doc() {
+  local repo vault out
+  read -r repo vault <<< "$(ctx_fixture)"
+  rm "$vault/repos/widget/context.md"
+  out=$(run_default_mode "$repo" "$vault")
+  assert_contains "the repo doc is named" "Repo doc: repos/widget/index.md" "$out"
+  assert_not_contains "no summary line" "Summary (read first)" "$out"
+  assert_not_contains "no staleness line" "Repo summary:" "$out"
+  write_note "$vault/daily-notes/alice/2026-10-05-widget-a.md" A
+  out=$(run_default_mode "$repo" "$vault")
+  assert_not_contains "nor a closing line that mentions one" "Read the summary first" "$out"
+  assert_contains "the closing line without a summary" "Read these when the task needs them, or run /vault-context for the handoffs and open items." "$out"
+  return 0
+}
+
+test_pointer_names_the_summary_before_the_repo_doc
+test_pointer_reports_a_stale_summary
+test_pointer_says_nothing_about_a_current_summary
+test_pointer_without_a_summary_names_only_the_repo_doc
+test_pointer_says_to_read_the_summary_first
+
 echo "--- $PASS passed, $FAIL failed ---"
 [[ "$FAIL" -eq 0 ]]

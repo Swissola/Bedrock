@@ -46,7 +46,7 @@ All keys are optional. A missing key takes its default, unknown keys are ignored
 | `appendRule` | `same-day-same-repo` | When `/vault-log` adds to an existing note instead of creating one. `same-day-same-repo`: append only to a note in your folder, dated today, for this repo. `same-day-any-topic`: any note from today in the folder (the old default). `exact-path`: only the exact path is appended to, otherwise a new note is created. Use `exact-path` where several notes per day on different topics is normal | log |
 | `staleOpenItemDays` | `30` | An open item (`- [ ]`) older than this many days, counted from its `opened` date, is **stale**: `/vault-log` always puts it to you and the session-start hook lists it first, flagged | log, `session-start-vault-context` |
 | `repoDocBehindCommits` | *(off)* | A positive whole number turns on the repo doc check: when the repo has at least this many commits since the `source-commit` in its doc, `/vault-log` reports it and offers `/vault-populate`. A doc with no `source-commit`, or one that is not in the repo's history, is reported whatever the number. Anything else, or leaving it out, means off | log, `session-start-vault-context` (`--doc-behind`) |
-| `contextBehindCommits` | `10` | How many commits the code may move on from the `source-commit` in `context.md` (the repo summary, beside the repo doc) before `/vault-context` reports it and offers `/vault-populate`. Anything that is not a positive whole number means 10. No `context.md` means no report | context, `session-start-vault-context` (`--context-behind`) |
+| `contextBehindCommits` | `10` | How many commits the code may move on from the `source-commit` in `context.md` (the repo summary, beside the repo doc) before `/vault-context`, `/vault-log` and the session-start pointer report it (the two commands offer `/vault-populate`). Anything that is not a positive whole number means 10. No `context.md` means no report | context, log, `session-start-vault-context` (`--context-behind`) |
 | `unloggedReminderCommits` | *(off)* | A positive whole number turns on the Stop reminder: when the repo has at least this many commits newer than your newest note, `session-start-vault-context --remind` shows a message, at most once per session per hour. Anything else, or leaving it out, means off. It also needs the hook registered as a `Stop` hook, see [`automation.md`](automation.md) | `session-start-vault-context` (`--remind`) |
 | `contextReadsRepoDoc` | `false` | If `true`, `/vault-context` also reads the current repo's whole doc at `reposPath`. Leave it `false` once `context.md` exists: the doc can be 60 KB or more, and `context.md` is the part a session needs | context |
 | `vaultSync` | `git` | How the vault reaches other machines. Changes only the closing reminder (`git` reminds you to commit and push) | log |
@@ -131,7 +131,7 @@ After converting, check two settings in `vault-config.md`, which the script poin
 
 ## Backends
 
-An **MCP backend** is the server that provides the `obsidian` MCP tools. Bedrock supports two.
+An **MCP backend** is the server that provides the `obsidian` MCP tools. Bedrock supports two. With MCPVault, use 0.20.0 or later (the installer configures `@latest`): `/vault-context <topic>` relies on its search line numbers to find the matching section.
 
 | | Local REST API plugin | MCPVault |
 |---|---|---|

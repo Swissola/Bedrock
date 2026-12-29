@@ -164,6 +164,22 @@ check('mutate-after-read: the first read returns the file as it was', textOf(mut
 check('mutate-after-read: a later read sees the edit, applied only once', textOf(mutOut[2]) === 'orig\nEDITED' && textOf(mutOut[3]) === 'orig\nEDITED', textOf(mutOut[2]) + '|' + textOf(mutOut[3]));
 fs.rmSync(v3, { recursive: true, force: true });
 
+// search_simple stands in for the plugin's search: every note holding any word of the query, with the lines that do.
+const v4 = fs.mkdtempSync(path.join(os.tmpdir(), 'bedrock-stub-vault4-'));
+fs.mkdirSync(path.join(v4, 'sub'));
+fs.mkdirSync(path.join(v4, '.hidden'));
+fs.writeFileSync(path.join(v4, 'one.md'), 'alpha\nthe Quibblet fault\n');
+fs.writeFileSync(path.join(v4, 'sub', 'two.md'), 'quibblet quibblet\nquibblet again\n');
+fs.writeFileSync(path.join(v4, 'three.md'), 'nothing here\n');
+fs.writeFileSync(path.join(v4, '.hidden', 'four.md'), 'quibblet\n');
+const found = talk(v4, [{ method: 'tools/list' }, call('search_simple', { query: 'quibblet' }), call('search_simple', { query: '' })]);
+const hits = JSON.parse(textOf(found[2]) || '[]');
+check('search_simple is listed', found[1].tools.some((t) => t.name === 'search_simple'));
+check('search_simple finds both notes, the fuller one first, and no other', hits.map((h) => h.filename).join(',') === 'sub/two.md,one.md', JSON.stringify(hits));
+check('search_simple gives the matching lines', hits[1]?.matches?.[0]?.context === 'the Quibblet fault', JSON.stringify(hits[1]));
+check('search_simple refuses an empty query', found[3].isError === true);
+fs.rmSync(v4, { recursive: true, force: true });
+
 for (const d of [vault, outside, v2]) fs.rmSync(d, { recursive: true, force: true });
 
 console.log(`--- ${pass} passed, ${fail} failed ---`);
