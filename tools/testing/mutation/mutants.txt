@@ -59,8 +59,8 @@ post-merge@@pm9@@tools/hook-templates/post-merge@@s#^REPO_FOLDER_NAME="$(basenam
 session-start-vault-context@@cx1@@tools/hook-templates/session-start-vault-context@@s/compact|resume) exit 0/resume) exit 0/@@a /compact reloads the context
 session-start-vault-context@@cx2@@tools/hook-templates/session-start-vault-context@@s/UPDATE_MAX_LINES="\${UPDATE_MAX_LINES:-40}"/UPDATE_MAX_LINES=40/@@UPDATE_MAX_LINES is ignored
 session-start-vault-context@@cx3@@tools/hook-templates/session-start-vault-context@@s#find . -type f -name '\*\.md'#find . -type f#@@non-markdown files can be picked as the latest note
-session-start-vault-context@@cx4@@tools/hook-templates/session-start-vault-context@@s#CURRENT_GLOB="\$(glob_for "\$REPO_NAME")"#CURRENT_GLOB="*.md"#@@notes about any repo match, so another repo's newer note is loaded
-session-start-vault-context@@cx5@@tools/hook-templates/session-start-vault-context@@s#^  repo_glob=.*#  repo_glob="$1"#@@glob characters in a repo name are not escaped
+session-start-vault-context@@cx4@@tools/hook-templates/session-start-vault-context@@s#^  CURRENT_GLOB="\$GLOB"$#  CURRENT_GLOB="*.md"#@@notes about any repo match, so another repo's newer note is loaded
+session-start-vault-context@@cx5@@tools/hook-templates/session-start-vault-context@@s#^    case "\$c" in .*#    escaped="$escaped$c"#@@glob characters in a repo name are not escaped
 session-start-vault-context@@cx6@@tools/hook-templates/session-start-vault-context@@s#\[\[ "$d" > "$best" \]\]#false#@@the newest date in the filename no longer decides which note is latest
 session-start-vault-context@@cx7@@tools/hook-templates/session-start-vault-context@@s#head -n "$MAX_CONTRIBUTORS"#head -n 99#@@every contributor is loaded, whatever the limit
 session-start-vault-context@@cx8@@tools/hook-templates/session-start-vault-context@@s#MAX_CONTRIBUTORS="${CONTEXT_MAX_CONTRIBUTORS:-3}"#MAX_CONTRIBUTORS="${CONTEXT_MAX_CONTRIBUTORS:-4}"#@@the default contributor limit is four

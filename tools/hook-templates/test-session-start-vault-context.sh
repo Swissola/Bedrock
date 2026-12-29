@@ -2787,6 +2787,36 @@ test_sizes_checks_generated_pages_and_no_other_neighbour
 test_sizes_counts_only_your_own_long_open_lines
 test_sizes_reads_a_flat_vault_and_needs_no_repo_doc
 
+# --- only the modes that need the notes look for them ------------------------
+
+# `--doc-behind`, `--context-behind`, `--sizes` and `--conflicts` ask nothing about daily notes,
+# so they must not list the repos or scan the notes: that cost grows with the vault.
+test_the_notes_are_scanned_only_by_the_modes_that_need_them() {
+  local repo vault flag trace
+  read -r repo vault <<< "$(conflict_fixture)"
+  for flag in --doc-behind --context-behind --sizes --conflicts; do
+    trace=$( cd "$repo" && env VAULT_ROOT="$vault" bash -x "$REAL_HOOK" "$flag" 2>&1 >/dev/null < /dev/null )
+    assert_eq "$flag: no note scan and no repo list" "0" "$(printf '%s\n' "$trace" | grep -cE '^\++ (latest_in|known_repos|older_fallback)')"
+  done
+  trace=$( cd "$repo" && env VAULT_ROOT="$vault" bash -x "$REAL_HOOK" --behind 2>&1 >/dev/null < /dev/null )
+  assert_contains "--behind: still scans the notes" "latest_in" "$trace"
+  return 0
+}
+
+# A repo name with glob characters still matches only itself, however the pattern is built.
+test_a_repo_name_with_brackets_matches_its_own_notes_only() {
+  local repo vault out
+  repo=$(fx_repo 'wid[g]'); vault=$(fx_vault)
+  mkdir -p "$vault/daily-notes/alice" "$vault/repos/wid[g]"
+  echo doc > "$vault/repos/wid[g]/index.md"
+  write_note "$vault/daily-notes/alice/2026-10-05-wid[g]-a.md" MINE
+  write_note "$vault/daily-notes/alice/2026-10-06-widg-b.md" OTHER
+  out=$(run_default_mode "$repo" "$vault")
+  assert_contains "its own note is named" "2026-10-05-wid[g]-a.md" "$out"
+  assert_not_contains "a name the brackets would glob is not" "2026-10-06-widg-b.md" "$out"
+  return 0
+}
+
 # --- `--conflicts`: open-items files that must not be written ----------------
 
 run_conflicts() {
@@ -2956,6 +2986,8 @@ test_pointer_reports_a_stale_summary
 test_pointer_says_nothing_about_a_current_summary
 test_pointer_without_a_summary_names_only_the_repo_doc
 test_pointer_says_to_read_the_summary_first
+test_the_notes_are_scanned_only_by_the_modes_that_need_them
+test_a_repo_name_with_brackets_matches_its_own_notes_only
 
 echo "--- $PASS passed, $FAIL failed ---"
 [[ "$FAIL" -eq 0 ]]
