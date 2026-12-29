@@ -308,7 +308,7 @@ test_the_installer_pins_the_mcpvault_version_the_harness_tests() {
 # The command harness records each scenario so that a rerun repeats only what has not passed.
 test_the_harness_results_file_logic() {
   if ! command -v node >/dev/null 2>&1; then skip "harness results test (node not installed)"; return 0; fi
-  assert_eq "results.test.mjs passes" "results: all assertions passed" "$(node "$TOOLS_DIR/command-templates/test/results.test.mjs" 2>&1 | tail -n 1)"
+  assert_eq "results.test.mjs passes" "0" "$(node "$TOOLS_DIR/command-templates/test/results.test.mjs" >/dev/null 2>&1; echo $?)"
   return 0
 }
 

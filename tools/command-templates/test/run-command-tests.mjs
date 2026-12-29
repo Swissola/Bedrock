@@ -1158,7 +1158,7 @@ const hashOf = (s) => (input) => {
   const file = input === 'hook' ? hookScript : path.join(templates, `${input}.md`);
   try { return hashText(fs.readFileSync(file, 'utf8')); } catch { return ''; }
 };
-const commit = spawnSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: here, encoding: 'utf8' }).stdout?.trim() || '';
+const commit = sh('git', ['rev-parse', '--short', 'HEAD'], here).stdout?.trim() || '';
 const recorded = readResults(resultsFile);
 let skipped = 0;
 for (const s of scenarios.filter((x) => !only || x.name.includes(only))) {
