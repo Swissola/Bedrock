@@ -1021,7 +1021,7 @@ print_open_items() {
 
 # Pointer mode: where things are, not what is in them. The model reads a file when it needs it.
 print_pointer() {
-  local ndate _m path who rel label items total stale_n age stale owner text flag rel_dir=""
+  local ndate _m path who rel label items total stale_n age stale owner text flag rel_dir="" closing="Read these when the task needs them"
   # A different header from the full output, so /vault-context does not mistake the pointer for
   # context that is already loaded.
   echo "--- Vault context pointer for $REPO_NAME (auto-loaded) ---"
@@ -1031,6 +1031,7 @@ print_pointer() {
   [[ "$INDEX_REL" == */* ]] && rel_dir="${INDEX_REL%/*}/"
   if [[ -f "$VAULT_ROOT/${rel_dir}context.md" ]]; then
     echo "Summary (read first): ${rel_dir}context.md"
+    closing="Read the summary first and the rest when the task needs them"
     context_behind_line
   fi
   echo "Repo doc: $INDEX_REL"
@@ -1060,7 +1061,7 @@ EOF
       done
       if [[ "$total" -gt "$POINTER_MAX_ITEMS" ]]; then echo "(and $((total - POINTER_MAX_ITEMS)) more)"; fi
     fi
-    echo "Read the summary first and the rest when the task needs them, or run /vault-context for the handoffs and open items."
+    echo "$closing, or run /vault-context for the handoffs and open items."
   elif [[ "$REPO_FILTERED" = 1 ]]; then
     echo "(No daily notes yet for this repo.)"
   else

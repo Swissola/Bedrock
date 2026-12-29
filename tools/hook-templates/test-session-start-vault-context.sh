@@ -2931,6 +2931,10 @@ test_pointer_without_a_summary_names_only_the_repo_doc() {
   assert_contains "the repo doc is named" "Repo doc: repos/widget/index.md" "$out"
   assert_not_contains "no summary line" "Summary (read first)" "$out"
   assert_not_contains "no staleness line" "Repo summary:" "$out"
+  write_note "$vault/daily-notes/alice/2026-10-05-widget-a.md" A
+  out=$(run_default_mode "$repo" "$vault")
+  assert_not_contains "nor a closing line that mentions one" "Read the summary first" "$out"
+  assert_contains "the closing line without a summary" "Read these when the task needs them, or run /vault-context for the handoffs and open items." "$out"
   return 0
 }
 
