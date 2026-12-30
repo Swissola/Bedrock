@@ -42,7 +42,9 @@ echo "[Step 2] OK - plugin installed"
 
 # --- Step 3: enable the plain-HTTP server ---
 if grep -q '"enableInsecureServer": false' "$data_file"; then
+    # sed -i needs a suffix on macOS. The copy it makes holds the API key, so it is removed.
     sed -i.bak 's/"enableInsecureServer": false/"enableInsecureServer": true/' "$data_file"
+    rm -f "$data_file.bak"
     echo "[Step 3] Enabled HTTP server. Restart Obsidian now, then re-run this script to continue."
     exit 0
 elif grep -q '"enableInsecureServer": true' "$data_file"; then

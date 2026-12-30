@@ -11,7 +11,7 @@ TASK-HANDOVER.md
 # Obsidian Local REST API plugin — holds the live API key + self-signed cert.
 # Never commit this: it's the credential that lets anything on the machine
 # read and write the vault over HTTP.
-.obsidian/plugins/*/data.json
+.obsidian/plugins/*/data.json*
 
 # Installed community plugin code — reinstallable via Community plugins > Browse,
 # not vault content. community-plugins.json (which plugins are enabled) is still tracked.

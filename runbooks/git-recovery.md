@@ -94,6 +94,13 @@ The hook only ever commits its one doc. If its log (`~/.claude/hook-logs/<repo>-
 
 Git says something like *"Your local changes to the following files would be overwritten by merge"*. This usually happens after editing a note directly in the Obsidian app and forgetting to commit it.
 
+If the message is instead *"Need to specify how to reconcile divergent branches"*, you and someone else have both committed since your last pull. Tell git to merge, then pull again:
+
+```bash
+git config pull.rebase false
+git pull
+```
+
 **If you want to keep your edits** (usual case):
 
 ```bash

@@ -156,6 +156,38 @@ test_silent_and_exit_0_when_vault_root_cannot_be_derived() {
   return $?
 }
 
+# Installed in some other repo with no VAULT_ROOT set, the hook finds the vault
+# from the file the installer writes.
+test_warns_from_the_recorded_vault_root_file() {
+  new_workdir
+  other_repo
+  vault_ahead 2
+  mkdir -p "$FAKE_HOME/.claude/hook-configs"
+  printf '%s\r\n' "$VAULT" > "$FAKE_HOME/.claude/hook-configs/vault-root"
+  run_hook "$OTHER" ""
+  assert_eq "vault-root file: exit 0" "0" "$STATUS"
+  assert_has "vault-root file: warns about the recorded vault" "$ERR" "has 2 unpushed commit(s)"
+  drop_workdir
+  return $?
+}
+
+# With several vaults recorded, pushing any one of them is pushing a vault. The first
+# listed one has its own unpushed commit, so falling back to it would warn.
+test_silent_when_pushing_a_vault_listed_second() {
+  new_workdir
+  vault_ahead 2
+  local first="$VAULT"
+  VAULT="$WORK/second-vault"
+  init_repo "$VAULT" main
+  mkdir -p "$FAKE_HOME/.claude/hook-configs"
+  printf '%s\n%s\n' "$(git -C "$first" rev-parse --show-toplevel)" "$(git -C "$VAULT" rev-parse --show-toplevel)" > "$FAKE_HOME/.claude/hook-configs/vault-root"
+  run_hook "$VAULT" ""
+  assert_eq "second listed vault: exit 0" "0" "$STATUS"
+  assert_silent "second listed vault: no warning about the first one" "$ERR"
+  drop_workdir
+  return $?
+}
+
 test_silent_when_the_repo_being_pushed_is_the_vault_itself() {
   new_workdir
   vault_ahead 2
@@ -482,6 +514,8 @@ test_installed_as_a_real_hook_warns_but_the_push_succeeds() {
 
 test_silent_and_exit_0_when_vault_root_cannot_be_derived
 test_silent_when_the_repo_being_pushed_is_the_vault_itself
+test_warns_from_the_recorded_vault_root_file
+test_silent_when_pushing_a_vault_listed_second
 test_silent_when_vault_has_no_main_branch
 test_warns_for_a_vault_whose_default_branch_is_not_main
 test_silent_and_exit_0_when_the_vault_is_not_a_git_repo

@@ -2,7 +2,7 @@
 # Test harness for tools/hook-templates/post-merge.
 # Run: bash tools/hook-templates/test-post-merge.sh
 #
-# Modelled on pinet-docs' own test-post-merge.sh (a sibling personal
+# Modelled on another project's test-post-merge.sh (a sibling personal
 # implementation of this same vault-hook pattern), built because this
 # script had none: three real hooks here with genuinely security-relevant
 # logic (jq-fencing, git-diff-based output validation, content-injection

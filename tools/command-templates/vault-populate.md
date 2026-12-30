@@ -3,13 +3,13 @@ description: Summarise the current repo and write a reference doc and a short su
 argument-hint: [--context-only] [optional repo name override, otherwise inferred from this folder]
 allowed-tools: Bash(bash "$HOME/.claude/hook-templates/session-start-vault-context.sh" --sizes), PowerShell(bash "$HOME/.claude/hook-templates/session-start-vault-context.sh" --sizes)
 ---
-<!-- bedrock-template: vault-populate, version 9 -->
+<!-- bedrock-template: vault-populate, version 10 -->
 
-See `runbooks/using-the-vault.md` in the vault, section 3, for the manual version of this workflow; this command automates it. Optional per-vault settings live in `vault-config.md` at the vault root; with none, every setting takes its default (writing `repos/<name>/index.md` and `repos/<name>/context.md`).
+See `runbooks/using-the-vault.md` in the vault, section 3, for the manual version of this workflow; this command automates it. Optional per-vault settings live in `vault-config.md` at the vault root; a key left out takes its default (writing `repos/<name>/index.md` and `repos/<name>/context.md`).
 
-Using the `obsidian` MCP server (must be registered at user scope — if any `mcp__obsidian__*` call fails, say so plainly and point at `docs/mcp-setup.md` rather than guessing):
+Using the `obsidian` MCP server (must be registered at user scope; if any `mcp__obsidian__*` call fails, say so plainly and point at `docs/mcp-setup.md` rather than guessing):
 
-## Step 0 — Backend and settings
+## Step 0: Backend and settings
 
 **Backend.** Detect which `obsidian` MCP server you have from the tools actually available to you (their tool names differ), and use that column for every step below:
 
@@ -32,7 +32,7 @@ If you have neither set of tools, stop and say so.
 
 ## Steps
 
-1. Confirm the current working directory is a real git repo and is **not** the vault itself (check whether `vault-config.md`, or the `hubNote` together with the daily notes folder from `dailyNotesPath`, exist right here in this same working directory: with the defaults that is `index.md` and a `daily-notes/` folder). If it looks like the vault, do not stop yet: carry on to step 3, and stop there unless the repo already has a doc at `reposPath` (a repo that is itself a vault template, such as Bedrock, does) or I named the repo as the argument. Then say this command is for documenting *other* repos from inside their own folder.
+1. Confirm the current working directory is a real git repo and is **not** the vault itself (check whether `vault-config.md`, or the `hubNote` together with the daily notes folder from `dailyNotesPath`, exist right here in this same working directory: with the defaults that is `index.md` and a `daily-notes/` folder). If it looks like the vault, do not stop yet: carry on to step 3, and stop there unless the repo already has a doc at `reposPath` (a repo that is itself a vault template, such as Bedrock, does) or I named the repo as the argument. If you stop, say this command is for documenting *other* repos from inside their own folder.
 2. If "$ARGUMENTS" contains `--context-only`, note it and take it out of the argument. Determine the repo name: the rest of "$ARGUMENTS" if given, otherwise the name of the main checkout's folder: `git rev-parse --path-format=absolute --git-common-dir` ends in the main checkout's `.git`, so take the folder above it (a linked worktree therefore gets its main repo's name, the same name the `session-start-vault-context` hook uses; never the `git remote` name), lowercased unless `repoNameCase` is `keep`.
 3. Read the doc at `reposPath` in the vault, if it exists, and keep what you read. Note its frontmatter `source-commit` and its `## Hand-written notes` section. Check whether `context.md` exists beside it, and read its frontmatter `source-commit`. With `--context-only`: if the doc does not exist, stop and say there is nothing to summarise and that a plain run writes the doc first; otherwise skip steps 4 and 5, read nothing from the repo, write only `context.md` from the doc (step 6, with the doc's own `source-commit`, none if it has none), apply step 7 to it in full (the re-read of the doc and the rule against secrets, which covers any rule copied from the hand-written notes), and go to step 9.
 4. Decide how much of the repo to read. Get the current commit with `git rev-parse HEAD`. If the doc has a `source-commit`: when it is the same commit (compare by prefix), run the size check in step 5 before anything else, even when `context.md` is missing. If it names the doc, show the split outline and ask (step 5); otherwise, or once answered, the doc is **up to date**: when `context.md` is present and carries the same `source-commit`, say so and stop, with no survey and no write; when it is missing or carries another, write only `context.md` from the doc (step 6) and stop. At any other commit, when `git cat-file -e <source-commit>^{commit}` succeeds, read only the files listed by `git diff --name-only <source-commit>..HEAD` and update only the parts of the doc they affect; when it is not in this repo's history, survey the whole repo. With no `source-commit` (a first run or an older doc), or if I ask for a full survey, survey the whole repo.

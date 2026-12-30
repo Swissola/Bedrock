@@ -5,9 +5,9 @@ tags: [daily-note, widget-service, example]
 date: 2026-01-01
 ---
 
-# 2026-01-01 — Example daily note
+# 2026-01-01 - Example daily note
 
-> **This is an example, not a real session log.** It exists to show the template referenced in [[runbooks/using-the-vault]] filled in with sample content. Delete this folder once your team has its own real notes — see [[runbooks/adopting-for-a-new-team]].
+> **This is an example, not a real session log.** It exists to show the template referenced in [[runbooks/using-the-vault]] filled in with sample content. Delete this folder once your team has its own real notes, see [[runbooks/adopting-for-a-new-team]].
 
 ## Handoff
 State: this is an example note showing the format 2 shape, with sample content only.
@@ -25,7 +25,7 @@ Used this repo as-is rather than starting a vault from scratch, since most of th
 
 ## Problems Solved
 
-N/A — example note.
+N/A, this is an example note.
 
 ## Commands Used
 

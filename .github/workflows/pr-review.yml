@@ -18,7 +18,7 @@ name: bot review (manual)
 #   - the posting job has pull-requests: write, its own owner/main guard, and never sees
 #     the token or the model; it posts the text inside a code block with @ defused;
 #   - read-only defaults, pinned actions, a pinned CLI version, a time limit.
-# Setup: docs/automation.md.
+# Setup: docs/maintaining-workflows.md.
 
 on:
   workflow_dispatch:

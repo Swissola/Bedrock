@@ -1,15 +1,15 @@
 ---
-description: Catch up on the vault — the repo summary, the latest handoffs and the open items
+description: Catch up on the vault: the repo summary, the latest handoffs and the open items
 argument-hint: [optional topic or person to focus on]
 allowed-tools: Bash(bash "$HOME/.claude/hook-templates/session-start-vault-context.sh" --freshness), PowerShell(bash "$HOME/.claude/hook-templates/session-start-vault-context.sh" --freshness)
 ---
-<!-- bedrock-template: vault-context, version 13 -->
+<!-- bedrock-template: vault-context, version 14 -->
 
-See `runbooks/using-the-vault.md` in the vault, section 1, for the manual version of this workflow; this command automates it. Optional per-vault settings live in `vault-config.md` at the vault root; with none, every setting takes its default.
+See `runbooks/using-the-vault.md` in the vault, section 1, for the manual version of this workflow; this command automates it. Optional per-vault settings live in `vault-config.md` at the vault root; every key but `vaultFormat` is optional.
 
-Using the `obsidian` MCP server (must be registered at user scope — if any `mcp__obsidian__*` call fails, say so plainly and point at `docs/mcp-setup.md` rather than guessing):
+Using the `obsidian` MCP server (must be registered at user scope; if any `mcp__obsidian__*` call fails, say so plainly and point at `docs/mcp-setup.md` rather than guessing):
 
-## Step 0 — Backend and settings
+## Step 0: Backend and settings
 
 **Backend.** Detect which `obsidian` MCP server you have from the tools actually available to you (their tool names differ), and use that column for every step below:
 

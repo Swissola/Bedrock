@@ -1031,14 +1031,14 @@ test_outside_a_git_repo_the_folder_name_is_used() {
 # must never be loaded into another repo's session.
 test_the_personal_vault_layout_end_to_end() {
   local repo vault out
-  repo=$(fx_repo pinet-docs); vault=$(fx_flat_vault pinet-docs)
+  repo=$(fx_repo home-lab); vault=$(fx_flat_vault home-lab)
   printf -- '---\n%s\nrepoNameCase: keep\n---\n' "$FLAT_CONFIG" > "$vault/vault-config.md"
-  fx_note "$vault/Inbox/daily-notes/2026-10-09-pinet-docs-blinds.md" PINETOLD 202610090900
-  fx_note "$vault/Inbox/daily-notes/2026-10-10-pinet-docs-kuma.md" PINETNEW 202610100900
+  fx_note "$vault/Inbox/daily-notes/2026-10-09-home-lab-blinds.md" LABOLD 202610090900
+  fx_note "$vault/Inbox/daily-notes/2026-10-10-home-lab-kuma.md" LABNEW 202610100900
   fx_note "$vault/Inbox/daily-notes/2026-10-10-bedrock-statusline.md" BEDROCK 202610101800
   out=$(run_hook "$repo" "$vault" "$STARTUP_EVENT")
-  assert_eq "pinet-docs gets its own latest note and nothing else" "CONTEXT-PINETNEW" "$(printf '%s' "$out" | heading_order)"
-  assert_eq "the first line is the plain auto-loaded header" "--- Vault context for pinet-docs (auto-loaded) ---" "$(printf '%s\n' "$out" | head -n1)"
+  assert_eq "home-lab gets its own latest note and nothing else" "CONTEXT-LABNEW" "$(printf '%s' "$out" | heading_order)"
+  assert_eq "the first line is the plain auto-loaded header" "--- Vault context for home-lab (auto-loaded) ---" "$(printf '%s\n' "$out" | head -n1)"
   return 0
 }
 

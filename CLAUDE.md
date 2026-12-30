@@ -28,4 +28,4 @@ Daily notes are history. `repos/` and `runbooks/` are the current state. If it w
 - Do not write into dot-folders such as `.claude/` through the vault tools. The write reports success, but the file is then invisible to every other vault tool.
 - With the Local REST API tools, read the whole note and write the whole note back. `vault_patch` has been unreliable.
 
-Settings that change any of this are in `vault-config.md` if the vault has one. See `docs/vault-config.md`.
+Settings that change any of this are in `vault-config.md`. Keep its `vaultFormat: 2` line. See `docs/vault-config.md`.

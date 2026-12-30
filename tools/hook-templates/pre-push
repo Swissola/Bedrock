@@ -20,13 +20,34 @@
 #   cp tools/hook-templates/pre-push .git/hooks/pre-push
 #   chmod +x .git/hooks/pre-push
 #
-# Same portability caveat as the other vault-aware hooks: VAULT_ROOT
-# should become an explicit path (not the cwd-derived fallback below)
-# once this is installed in a repo that isn't the vault itself.
+# The vault is found the way post-merge finds it: the VAULT_ROOT environment
+# variable; else this repo's own root, when VAULT_ROOT_FILE lists it; else the
+# first line of VAULT_ROOT_FILE (default ~/.claude/hook-configs/vault-root,
+# written by the installer's --vault); else this repo's own root.
 
 set -u
 
-VAULT_ROOT="${VAULT_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null)}"
+VAULT_ROOT_FILE="${VAULT_ROOT_FILE:-$HOME/.claude/hook-configs/vault-root}"
+this_repo_root="$(git rev-parse --show-toplevel 2>/dev/null)"
+
+# True when this repo's root is one of the vaults listed in VAULT_ROOT_FILE.
+own_root_is_listed() {
+    local line
+    [[ -n "$this_repo_root" && -f "$VAULT_ROOT_FILE" ]] || return 1
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%$'\r'}"
+        [[ -n "$line" && "$line" -ef "$this_repo_root" ]] && return 0
+    done < "$VAULT_ROOT_FILE"
+    return 1
+}
+
+if [[ -z "${VAULT_ROOT:-}" ]] && own_root_is_listed; then
+    VAULT_ROOT="$this_repo_root"
+fi
+if [[ -z "${VAULT_ROOT:-}" && -f "$VAULT_ROOT_FILE" ]]; then
+    VAULT_ROOT="$(head -n1 "$VAULT_ROOT_FILE" | tr -d '\r')"
+fi
+VAULT_ROOT="${VAULT_ROOT:-$this_repo_root}"
 WARN_COOLDOWN_SECONDS=600
 STATE_DIR="$HOME/.claude/hook-logs"
 LAST_WARN_FILE="$STATE_DIR/.vault-prepush-last-warn"
@@ -50,8 +71,7 @@ cat >/dev/null 2>&1
 # No value in warning when the repo actually being pushed IS the vault -
 # its own unpushed commits are exactly what this push is about to send,
 # not a separate, easy-to-forget thing sitting elsewhere.
-this_repo_root="$(git rev-parse --show-toplevel 2>/dev/null)"
-if [ -n "$this_repo_root" ] && [ "$this_repo_root" = "$VAULT_ROOT" ]; then
+if [ -n "$this_repo_root" ] && [ "$this_repo_root" -ef "$VAULT_ROOT" ]; then
     exit 0
 fi
 

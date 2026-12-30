@@ -187,7 +187,7 @@ test_the_example_wiki_config_is_valid_json_with_the_keys_the_script_reads() {
 # The vault commands moved to version 4 with per-repo notes (see the design in docs/superpowers/specs).
 test_vault_command_templates_carry_the_expected_versions() {
   local pair n want v
-  for pair in vault-log:14 vault-context:13 vault-populate:9; do
+  for pair in vault-log:15 vault-context:14 vault-populate:10; do
     n="${pair%%:*}"; want="${pair##*:}"
     v="$(grep -o 'bedrock-template: [a-z-]*, version [0-9]*' "$TOOLS_DIR/command-templates/$n.md" | head -n1 | sed -E 's/.*version //')"
     assert_eq "$n.md is at version $want" "$want" "$v"
@@ -513,7 +513,8 @@ test_the_bot_review_workflow_stays_locked_down() {
   assert_eq "checkout does not keep the workflow token in the repository config" "yes" "$(grep -qF 'persist-credentials: false' "$wf" && echo yes || echo no)"
   assert_eq "the posting job has its own owner and main guard" "2" "$(grep -cF "if: github.repository == 'Swissola/Bedrock' && github.ref == 'refs/heads/main' && github.actor == 'Swissola'" "$wf")"
   assert_eq "a diff that is cut says so inside the file the model reads" "yes" "$(grep -qF '[diff truncated at 400000 bytes' "$wf" && echo yes || echo no)"
-  assert_eq "docs/automation.md documents it" "yes" "$(grep -qF 'pr-review.yml' "$ROOT/docs/automation.md" 2>/dev/null && echo yes || echo no)"
+  assert_eq "docs/maintaining-workflows.md documents it" "yes" "$(grep -qF 'pr-review.yml' "$ROOT/docs/maintaining-workflows.md" 2>/dev/null && echo yes || echo no)"
+  assert_eq "docs/automation.md links to the setup steps" "yes" "$(grep -qF '](maintaining-workflows.md)' "$ROOT/docs/automation.md" 2>/dev/null && echo yes || echo no)"
   return 0
 }
 

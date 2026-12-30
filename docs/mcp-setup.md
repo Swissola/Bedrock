@@ -4,7 +4,7 @@
 >
 > **Hosting:** this pattern assumes each person has their own local clone, kept in sync through this repo's git history. A centrally hosted, multi-user server is a different (harder, more InfoSec-sensitive) setup and isn't covered here.
 >
-> **Another backend:** MCPVault is an alternative that needs no Obsidian plugin. See [Backends](vault-config.md#backends). This page covers the Local REST API route.
+> **Another backend:** MCPVault needs no Obsidian plugin. This page covers the Local REST API route, with [MCPVault](#using-mcpvault-instead) as a short alternative. See [Backends](vault-config.md#backends) for how they differ.
 
 ## The steps at a glance
 
@@ -33,6 +33,7 @@ Do steps 0 to 2 by hand, then either run the [setup script](#quick-path-run-the-
 
 ```bash
 git clone <your-repo-url>
+git -C <your-vault-path> config pull.rebase false   # lets git pull merge when two people have both committed
 ```
 
 Don't have Obsidian yet? Download the installer for your OS from [obsidian.md](https://obsidian.md). No admin rights are needed on any platform, it installs per-user like most desktop apps.
@@ -78,7 +79,7 @@ You are done when `.obsidian/plugins/obsidian-local-rest-api/data.json` exists. 
 
 ## Quick path: run the setup script for steps 3 to 5
 
-Steps 1 and 2 are the only parts that can't be scripted, because clicking through Obsidian's own UI has to happen by hand, once. The script re-checks both itself, stops with a specific error if either isn't done yet, and then does steps 3 to 5. It detects your vault path from its own location and reads the API key straight out of the plugin's config, so there is nothing to copy and paste. It is safe to re-run at any point, including to fix a bad earlier MCP registration.
+Steps 0 and 2 (installing Obsidian and its plugin) are done by hand, once. The script checks that Claude Code (Step 1) and the plugin (Step 2) are in place, stops with a specific error if either isn't done yet, and then does steps 3 to 5. It detects your vault path from its own location and reads the API key straight out of the plugin's config, so there is nothing to copy and paste. It is safe to re-run at any point, including to fix a bad earlier MCP registration.
 
 **Windows.** Open `pwsh` (PowerShell 7 or later, not the legacy `powershell.exe`), then:
 
@@ -113,6 +114,7 @@ By default the plugin only enables HTTPS on port `27124`, with a self-signed cer
 vault="<your-vault-path>"   # ← same one as Step 2; this doesn't carry over between terminal sessions
 f="$vault/.obsidian/plugins/obsidian-local-rest-api/data.json"
 sed -i.bak 's/"enableInsecureServer": false/"enableInsecureServer": true/' "$f"
+rm "$f.bak"   # the copy holds the API key
 ```
 
 Restart Obsidian so the plugin binds port `27123`. Then copy the `apiKey` value from `data.json` for the next step.
@@ -138,6 +140,16 @@ claude mcp list
 ```
 
 You are done when `curl` returns a JSON list of the vault's files and `claude mcp list` shows `obsidian` as connected rather than `Failed to connect`. Then ask your AI assistant to read a known file (for example `index.md`) to confirm it works end to end.
+
+## Using MCPVault instead
+
+MCPVault reads the vault's files directly, so it needs no Obsidian plugin and Obsidian does not have to be open. Instead of Steps 2 to 4, register it once:
+
+```bash
+claude mcp add obsidian --scope user -- npx -y @bitbonsai/mcpvault@0.20.0 "<your-vault-path>"
+```
+
+On Windows outside WSL, put `cmd /c` before `npx`. Then restart Claude Code and ask it to read `index.md`. If you also use the `post-merge` hook, run the installer with `--backend mcpvault` and `--vault` so that the hook has its own MCP config.
 
 ## Using more than one vault on one machine (optional)
 
@@ -186,6 +198,7 @@ This only affects your own machine's name resolution. It isn't a real DNS entry 
 | Obsidian must be open | The MCP server runs inside the app. With no Obsidian running there is no MCP connection, whatever `claude mcp list` says |
 | After switching the open vault, the HTTP server does not start | Flip the plugin's "Non-encrypted (HTTP) Server" toggle off and on by hand, even when `enableInsecureServer` is already `true` in `data.json`. Seen more than once after switching vaults |
 | API key exposed in a shell history or chat | Regenerate it in the plugin settings, then re-run the registration step with the new key |
+| `data.json.bak` left beside `data.json` by an older setup script or manual step | It holds the same API key. Delete it, and if it was ever committed, regenerate the key |
 | `.obsidian/plugins/*/data.json` committed to git | It contains the live API key and certificate. Confirm it's in `.gitignore` **before** your first commit, not after |
 | A note was cut down to its heading after an edit made with the surgical edit tool (`vault_patch`) | That tool is unreliable on some versions of the plugin. Read the whole note and write the whole note back instead, as the vault's `CLAUDE.md` says, until you have confirmed the tool is safe on your version |
 | Wrote a file into a dot-prefixed folder (for example `.claude/`) inside the vault through the MCP write tool | It reports success, but the file is then invisible to every other vault tool (not listed, not readable, not deletable), because Obsidian's plugin API treats dot-folders as hidden or plugin-config space, not indexed vault content. Use a plain folder name instead |

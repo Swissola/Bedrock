@@ -17,7 +17,7 @@
 // Every run is recorded in .results.jsonl (ignored by git). A usage-limit message stops the run
 // with exit code 3, recording nothing for the scenario it interrupted.
 //
-// MANUAL (or the "model harness (manual)" workflow, see docs/automation.md): every
+// MANUAL (or the "model harness (manual)" workflow, see docs/maintaining-workflows.md): every
 // scenario is a real `claude -p` run, so it costs model calls and
 // is not part of any automatic check. Requires the `claude` CLI on PATH.
 //
