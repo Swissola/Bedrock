@@ -7,6 +7,6 @@ tags: [open-items, widget-service]
 
 ## Open
 - [ ] Replace this example with your team's own first real daily note. (opened 2026-01-01)
-- [ ] Review the generated widget-service doc with a teammate. (opened 2025-12-20)
+- [ ] Review the generated widget-service doc with a teammate. (opened 2026-01-01)
 
 ## Closed

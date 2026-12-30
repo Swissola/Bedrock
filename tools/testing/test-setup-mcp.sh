@@ -190,7 +190,7 @@ test_switches_the_http_server_on_and_stops_for_a_restart() {
   assert_has "server was off: tells the user to restart Obsidian" "$OUT" "Restart Obsidian now"
   assert_eq "server was off: data.json flipped to true" "1" "$(grep -c '"enableInsecureServer": true' "$DATA")"
   assert_eq "server was off: no 'false' left behind" "0" "$(grep -c '"enableInsecureServer": false' "$DATA")"
-  assert_eq "server was off: a .bak copy of the original was kept" "1" "$(grep -c '"enableInsecureServer": false' "$DATA.bak")"
+  assert_eq "server was off: no copy of data.json (it holds the API key) is left behind" "no" "$([[ -e "$DATA.bak" ]] && echo yes || echo no)"
   assert_eq "server was off: it stops before registering anything" "0" "$(grep -c 'mcp' "$CLAUDE_LOG")"
   assert_eq "server was off: it stops before probing the endpoint" "0" "$(wc -l < "$CURL_LOG" | tr -d ' ')"
   drop_vault

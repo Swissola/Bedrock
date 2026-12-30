@@ -7,13 +7,15 @@ tags: [runbook, onboarding, workflow]
 
 > **Scope:** for anyone using the vault day to day, once it is connected (see [`docs/mcp-setup.md`](../docs/mcp-setup.md)). It covers what the vault is for, its folder conventions, and the three recurring actions: catching up at session start, logging a session, and bootstrapping a repo doc for a system that isn't documented yet. They are written as plain-English prompts anyone can use today, with no automation required.
 >
-> If you've installed the optional commands from [`docs/automation.md`](../docs/automation.md), the three actions are also available as `/vault-context`, `/vault-log` and `/vault-populate`. They're condensed pointers back to this page, not a separate implementation, so the prompts below work identically either way.
+> If you've installed the optional commands from [`docs/automation.md`](../docs/automation.md), the three actions are also available as `/vault-context`, `/vault-log` and `/vault-populate`. This page explains the workflow. The command templates are what actually run, and they hold more detail.
+>
+> **Without the commands, from a folder other than the vault,** your assistant has not read the vault's conventions. Say where they are, for example: *"Read `runbooks/using-the-vault.md` in the vault and follow section 2 to write today's session as a daily note."*
 
 ## Prerequisites (all three workflows)
 
 - **Obsidian must be open**, with this vault loaded. The MCP connection runs inside the app, so with Obsidian closed your assistant can't reach the vault at all. (This applies to the default Local REST API backend. See [Backends](../docs/vault-config.md#backends) for the alternative.)
 - **The `obsidian` MCP server must already be registered on your machine.** It is a one-time step, described in [`docs/mcp-setup.md`](../docs/mcp-setup.md). You can check with `claude mcp list`.
-- Registration is `--scope user`, so once done it's available in **any** session, whichever folder you're working in. You don't need to be inside this vault's own folder to use any of the three workflows.
+- Registration is `--scope user`, so once done it's available in **any** session, whichever folder you're working in. You don't need to be inside this vault's own folder, though without the commands you do need to point the assistant at this page (see above).
 
 ## What the vault is for
 
@@ -57,7 +59,7 @@ This picks up where a previous session (yours or a teammate's) left off, without
 
 To find something from further back, ask `/vault-context <topic>`, with the two or three words most likely to be in the note. It shows the part of each matching note that mentions them. A contributor's name instead of a topic gives their latest handoffs.
 
-If the code repo has commits newer than the latest note, the session-start hook and `/vault-context` say so first, with a count, for example `Behind the repo: 15 commits after 2026-11-06 15:02. Open items may be out of date.` Treat the open items as unchecked until you have compared them with what has landed. See [`docs/automation.md`](../docs/automation.md#session-start-vault-context-point-a-session-at-its-repos-vault-context) for how it is counted and what it cannot see.
+If the code repo has commits newer than the latest note, the session-start hook and `/vault-context` say so first, with a count, for example `Behind the repo: 15 commits after 2026-11-06 15:02. Open items may be out of date.` Treat the open items as unchecked until you have compared them with what has landed. See [the session context hook reference](../docs/session-context-hook.md#behind-the-repo) for how it is counted and what it cannot see.
 
 ## 2. End of session: writing a daily note
 
@@ -130,7 +132,7 @@ An item stays in `## Open` until a session finishes or drops it. The file keeps 
 - For an untouched item, it checks whether a later commit mentions the terms in backticks in the item, and puts any hit to you as possibly done, with the commit hashes. It never closes from a match, and an item with no backticked term is not searched.
 - It asks you about partly touched ones, and about anything open longer than `staleOpenItemDays` (30 by default). Such an item is called **stale**.
 - It never edits another person's file. If one of their items looks done, it reports it with the evidence and leaves the edit to them.
-- If a Syncthing conflict copy sits beside your file, or it holds merge markers, it does not write the file: the note is still written, and the report says so. Resolve the conflict, then log again.
+- If a sync tool such as Syncthing has left a conflict copy beside your file, or it holds merge markers, it does not write the file: the note is still written, and the report says so. Resolve the conflict, then log again.
 - It does not list your notes folder: one call to the installed hook (`--checks`) answers for conflicted files and names today's notes, and it reads only the file it is about to write. If the hook gives no answer for that folder, it lists it.
 - It says when the repo summary has fallen behind the code, and offers `/vault-populate`.
 
@@ -138,7 +140,7 @@ An item stays in `## Open` until a session finishes or drops it. The file keeps 
 
 Append an `## Update (later same session) - ...` section to your existing note for that repo, rather than starting a new one. It keeps the full story in one place. Another repo's note from the same day is never appended to.
 
-> **Different conventions in your own vault?** The folder, filename, template and same-day-same-repo rule above are the defaults. A vault that wants something else (a different folder layout, extra frontmatter, several notes per day) can say so in an optional `vault-config.md`. See [`docs/vault-config.md`](../docs/vault-config.md). With no such file, everything on this page applies as written.
+> **Different conventions in your own vault?** The folder, filename, template and same-day-same-repo rule above are the defaults. A vault that wants something else (a different folder layout, extra frontmatter, several notes per day) can say so in `vault-config.md`. See [`docs/vault-config.md`](../docs/vault-config.md). With no such settings, everything on this page applies as written.
 
 If anything durable came out of the session (a system now understood, a procedure worth repeating), ask for it to be pulled into `repos/` or `runbooks/` and cross-linked. Don't leave it stranded in the daily note, where the next person won't think to look.
 
@@ -150,12 +152,12 @@ A blank vault stays blank unless someone deliberately fills it. Waiting for repo
 
 2. **For each repo, open your assistant in that repo's own working directory**, not the vault. Because the `obsidian` MCP server is registered globally, the same session can read the local repo's actual code *and* write into the vault, so there's nothing to copy between sessions.
 
-3. **Ask for a first-pass summary**, for example:
+3. **Ask for a first-pass summary.** Run `/vault-populate` if you've installed the commands, or ask, for example:
    > "Summarise this repo for a new-starter reference doc: what it does, how it's structured, how it's run/deployed, and anything that would trip up someone new to it. Write it to `repos/<name>/index.md` in the vault, following an existing `repos/<other-name>/index.md` as a structural example if one exists."
 
-   Or run `/vault-populate` if you've installed the commands. You know it worked when `repos/<name>/index.md` exists in the vault. Add `--context-only` to write only the summary from an existing doc, without surveying the repo or touching the doc (useful when converting a vault whose docs you do not want regenerated). It also writes `repos/<name>/context.md` beside it, a summary under 4 KB with the doc's hand-written rules copied in read-only, which `/vault-context` reads in place of the full doc.
+   You know it worked when `repos/<name>/index.md` exists in the vault. `/vault-populate` also writes `repos/<name>/context.md` beside it, a summary under 4 KB with the doc's hand-written rules copied in read-only, which `/vault-context` reads in place of the full doc. `/vault-populate --context-only` writes just that summary from an existing doc, without reading the repo or touching the doc (useful after converting a vault whose docs you do not want regenerated).
 
-4. **Link it from `index.md`'s Systems/Repos table** in the vault. A doc nobody can find from the hub is barely better than no doc at all.
+4. **Link it from `index.md`'s Systems/Repos table** in the vault (`/vault-populate` adds the row itself). A doc nobody can find from the hub is barely better than no doc at all.
 
 5. **Review the draft once, don't just regenerate it.** A first pass from reading code alone will miss tribal knowledge: why something was actually decided, what's genuinely load-bearing versus legacy, what's about to change. The person who knows the system best should correct the draft in place, not have the assistant re-derive it from scratch.
 

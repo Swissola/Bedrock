@@ -4,7 +4,7 @@
 
 Bedrock is a pattern, not a product: a plain [Obsidian](https://obsidian.md) vault, kept in git, that an AI coding assistant can read and write directly while your team works. This guide is written for [Claude Code](https://claude.com/claude-code), but the idea generalises. Context that would normally evaporate at the end of a chat (how a system works, what was decided and why, what is still open) persists and builds up instead.
 
-This repo *is* the vault. Fork it, rename it, push it to whichever git host you already use (GitHub, GitLab, Bitbucket, self-hosted; nothing here is host-specific), and you have a working Bedrock vault for your team on day one. Nothing in it is specific to any company, team or codebase. Every example uses a placeholder team name, a placeholder repo (`widget-service`) and a placeholder person (`jane-doe`). Swap those for your own as you go; see [Adopting this for your team](runbooks/adopting-for-a-new-team.md).
+This repo *is* the vault. Fork it, rename it, push it to whichever git host you already use (GitHub, GitLab, Bitbucket, self-hosted; nothing here is host-specific), and you have a working Bedrock vault for your team on day one. Nothing in it is specific to any company, team or codebase. Every example uses a placeholder team name, a placeholder repo (`widget-service`) and a placeholder person (`jane-doe` in the text, `example-person` for the example folder). Swap those for your own as you go; see [Adopting this for your team](runbooks/adopting-for-a-new-team.md).
 
 **Who this is for:** an engineer or tester who wants an AI assistant to keep a team's working knowledge in git, without a separate documentation chore. You need a git host, Node.js, Claude Code and Obsidian. You do not need to write any code.
 
@@ -19,7 +19,7 @@ These words are used in the same sense on every page.
 | **Daily note** | A log of one work session in one repo, written by the assistant when you ask. It lives in `daily-notes/<author>/` and is history, not reference. |
 | **Repo doc** | The vault's reference page for one codebase, `repos/<name>/index.md`: how that system works now. Not a log. |
 | **Runbook** | A step-by-step procedure for a recurring task, in `runbooks/`. |
-| **Open item** | A `- [ ]` line in your open-items file for a repo (`open-items-<repo>.md`, beside your daily notes), with the date it was opened, at most 300 characters (longer detail goes in the daily note it links to). `/vault-log` moves the ones a session finished to `## Closed`; the rest stay where they are. |
+| **Open item** | A `- [ ]` line in your open-items file for a repo (`open-items-<repo>.md`, beside your daily notes), with the date it was opened, at most 300 characters (longer detail goes in the daily note it links to). |
 | **Stale** | An open item older than `staleOpenItemDays` (30 by default). It is always put to you and always listed first, and age alone never closes or removes it. |
 | **Handoff** | The first section of a daily note, at most six lines: where things stand, what to check first, and where the detail is. It is what the next session reads by default. |
 | **Repo summary** | `repos/<name>/context.md`, under 4 KB: what the repo is, its layout, and its rules. `/vault-context` reads it in place of the full repo doc. |
@@ -27,7 +27,7 @@ These words are used in the same sense on every page.
 | **MCP backend** | What provides that `obsidian` server: the Obsidian Local REST API plugin (needs Obsidian open) or MCPVault (reads the files directly). See [Backends](docs/vault-config.md#backends). |
 | **Slash command** | A named prompt in Claude Code: `/vault-context`, `/vault-log`, `/vault-populate`. |
 | **Git hook** | A script git runs on a git event (`pre-commit`, `post-merge`, `pre-push`). |
-| **Session hook** | A script Claude Code runs when a session starts (`session-start-vault-check`, `session-start-vault-context`). |
+| **Session hook** | A script Claude Code runs when a session starts, and for some setups after a tool call or a turn (`session-start-vault-check`, `session-start-vault-context`). |
 | **Pointer mode** | The default for `session-start-vault-context`: it tells a new session where the notes are, instead of loading them. `CONTEXT_MODE=full` loads the contents. |
 
 ## Why this, and not just a wiki
@@ -50,10 +50,11 @@ It is worth being plain about what it is not. It is not real-time multi-user edi
 | `docs/` | Setup and reference material: connecting the assistant, what it can do, the automation, the tests | You |
 | `tools/` | Setup scripts, optional git and session hooks, optional slash commands | You, once per machine |
 | `CLAUDE.md` | The vault's conventions in a page, which Claude Code loads when it runs here | You |
+| `vault-config.md` | The vault's settings. Keep its `vaultFormat: 2` line | You, rarely |
 
 **`daily-notes/` is a session log. `repos/` and `runbooks/` are the current-state reference.** Anything worth knowing next time without reading old sessions belongs in the latter, linked from the daily note that produced it.
 
-Open work is tracked in one open-items file per person per repo, not repeated in every daily note. When you log a session, the assistant moves the items it finished to `## Closed`, adds the ones the session opened, leaves the rest alone, and puts any stale one to you. A vault on the older layout is converted once with `migrate-vault-format` (see [Format 2](docs/vault-config.md#format-2-and-migrate-vault-format)).
+Open work is tracked in one open-items file per person per repo, not repeated in every daily note. When you log a session, the assistant moves the items it finished to `## Closed`, adds the ones the session opened, leaves the rest alone, and puts any stale one to you. A vault on the older layout is converted once (see [Updating and converting a vault](runbooks/updating-and-migrating.md)).
 
 ## Quick start
 
@@ -75,7 +76,7 @@ Two of the hooks touch security-relevant ground:
 - `post-merge` runs an AI assistant unattended against your vault. It runs with a restricted tool set, treats every filename as untrusted data, and flags any write outside its one doc instead of acting on it.
 - `pre-commit` scans staged changes for secrets and decides whether to warn or block.
 
-Every hook, the installer and the setup scripts have their own isolated test suite, and `bash tools/testing/run-all-tests.sh` runs the lot. The same suites run in GitHub Actions on every pull request (Linux, macOS and Windows, though the Windows job skips the two slowest, `post-merge` and `session-start-vault-context`), and a separate manual workflow runs mutation checks that prove the suites can fail. [`docs/testing.md`](docs/testing.md) says what each one covers.
+Every hook, the installer and the setup scripts have their own isolated test suite, and `bash tools/testing/run-all-tests.sh` runs the lot. The same suites run in GitHub Actions on every pull request (Linux, macOS and Windows, though the Windows job skips the two slowest, `post-merge` and `session-start-vault-context`, and the stub REST API suite), and a separate manual workflow runs mutation checks that prove the suites can fail. [`docs/testing.md`](docs/testing.md) says what each one covers.
 
 ## Guides
 
@@ -89,12 +90,15 @@ Using it:
 - [`runbooks/using-the-vault.md`](runbooks/using-the-vault.md): the three recurring workflows, as plain-English prompts
 - [`runbooks/daily-workflow.md`](runbooks/daily-workflow.md): a checklist to come back to, with worked examples including how merge conflicts happen and get resolved
 - [`runbooks/git-recovery.md`](runbooks/git-recovery.md): undoing mistakes, from a committed secret to lost work
+- [`runbooks/updating-and-migrating.md`](runbooks/updating-and-migrating.md): getting newer tools, and converting an older vault
 - [`docs/mcp-tools-reference.md`](docs/mcp-tools-reference.md): everything the vault connection can do
 
 Optional extras and reference:
 
 - [`docs/automation.md`](docs/automation.md): the slash commands and the git and session hooks
 - [`docs/vault-config.md`](docs/vault-config.md): per-vault settings, for a vault laid out differently from the defaults
+- [`docs/session-context-hook.md`](docs/session-context-hook.md): what the session-start context hook reads, its flags and variables
+- [`docs/maintaining-workflows.md`](docs/maintaining-workflows.md): the model test harness and bot reviewer on GitHub, for maintainers
 - [`docs/statusline.md`](docs/statusline.md): a cross-platform Claude Code status line (model, branch, context and usage bars)
 - [`docs/testing.md`](docs/testing.md): how to run the test suites, what each covers, the manual mutation checks, and what is deliberately not covered
 - [`docs/publishing-to-a-wiki.md`](docs/publishing-to-a-wiki.md): mirror selected docs out to Confluence, Notion, SharePoint or whatever your organisation already uses
@@ -109,4 +113,4 @@ This pattern is not original. It grew out of a lunch-and-learn given by [Jonatha
 
 ## Licence
 
-Add whichever licence you would like this template distributed under (for example MIT). Nothing in here is meant to be anything other than copied, adapted and given away.
+MIT: see [`LICENSE`](LICENSE). Copy it, adapt it and give it away, keeping the copyright notice with it.

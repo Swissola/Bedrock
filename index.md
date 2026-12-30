@@ -24,6 +24,7 @@ Using it:
 - [[runbooks/using-the-vault]]: session-start catch-up, writing daily notes, and bootstrapping repo docs
 - [[runbooks/daily-workflow]]: a return-to checklist for day-to-day vault use
 - [[runbooks/git-recovery]]: undoing mistakes: bad commits, committed secrets, deleted notes, lost work
+- [[runbooks/updating-and-migrating]]: getting newer tools, and converting an older vault
 - [[docs/mcp-tools-reference]]: full reference of what the vault connection can do
 
 Optional extras and reference:
@@ -32,6 +33,8 @@ Optional extras and reference:
 - [[docs/vault-config]]: per-vault settings, for a vault laid out differently from the defaults
 - [[docs/statusline]]: a Claude Code status line
 - [[docs/testing]]: how the tools are tested
+- [[docs/session-context-hook]]: the session-start context hook in detail
+- [[docs/maintaining-workflows]]: the GitHub workflows, for maintainers
 - [[docs/publishing-to-a-wiki]]: mirroring selected docs to another wiki
 
 ## Daily Notes
@@ -50,8 +53,11 @@ Keep this section current as you add docs. It's the one place a new team member 
 - `docs/vault-config.md`
 - `docs/statusline.md`
 - `docs/testing.md`
+- `docs/session-context-hook.md`
+- `docs/maintaining-workflows.md`
 - `docs/publishing-to-a-wiki.md`
 - `runbooks/using-the-vault.md`
 - `runbooks/daily-workflow.md`
 - `runbooks/git-recovery.md`
+- `runbooks/updating-and-migrating.md`
 - `runbooks/adopting-for-a-new-team.md`

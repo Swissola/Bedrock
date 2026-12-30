@@ -227,8 +227,7 @@ RETRY_DELAY="${RETRY_DELAY:-15}"
 # rejected - it silently dropped the written note's frontmatter on 3 of 4
 # test scenarios and once overwrote an entire existing doc with fabricated
 # content instead of reading and updating it, despite sound content-level
-# judgement throughout. Full evidence in the pinet-docs repo's
-# docs/superpowers/plans/2026-09-14-haiku-index-maintenance-eval.md - don't
+# judgement throughout. Don't
 # retry a cheaper model here without re-deriving why this was pinned.
 MODEL="sonnet"
 

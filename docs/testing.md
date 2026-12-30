@@ -19,7 +19,7 @@ Or run one suite on its own, for example `bash tools/hook-templates/test-pre-pus
 
 - **Windows.** The suites run under Git for Windows' bash. The PowerShell suite runs with `pwsh tools/testing/test-powershell-scripts.ps1`, and also with `powershell -File`, because most Windows users start scripts with the built-in one. The `post-merge` suite takes several minutes, because every check starts several git processes.
 - **What they touch.** Nothing real: no vault, no `~/.claude`, no `claude`, no network. Hooks run against throwaway git repos, `HOME` is pointed at a temp folder where a hook keeps state, and `claude`, `curl` and `betterleaks` are stubs on `PATH`. Every suite removes its fixtures from an exit trap.
-- **In CI** the suites run on every pull request (Linux, macOS and Windows). The Windows job skips `test-post-merge.sh` and `test-session-start-vault-context.sh`, which are slow there.
+- **In CI** the suites run on every pull request (Linux, macOS and Windows). The Windows job skips `test-post-merge.sh` and `test-session-start-vault-context.sh`, which are slow there, and the stub REST API suite.
 
 ## The suites
 
@@ -59,7 +59,7 @@ node tools/command-templates/test/run-command-tests.mjs --failed                
 - **Results** go to `.results.jsonl` beside it (ignored by git). `--failed` skips a scenario only if it last passed on the same scenario code, command template and hook. A usage-limit message stops the run with exit code 3 and records nothing for the interrupted scenario.
 - **Without `ANTHROPIC_API_KEY`** it uses your login and your real home, and skips the scenarios that need the hook unless the copy under `~/.claude` matches the repo's. With a key it runs in a throwaway home and installs the hook there.
 - **The spawned `claude`** is limited to the obsidian MCP tools, `Read`, `Edit` and the read-only `git` and `hostname` commands the templates run. The hook commands are granted only by each template's own frontmatter, so a scenario fails if a grant stops working.
-- **The `rest-api` backend** uses the stub, so its search scenarios show that the wording works, not how the real plugin ranks.
+- **The `rest-api` backend** (the default) uses `stub-rest-api-mcp.mjs`, a zero-dependency stand-in for the Local REST API plugin's MCP server with the same tool names and input schemas, so no Obsidian is needed. It does not copy the plugin's exact response shapes and always refuses `vault_patch`, so its search scenarios show that the wording works, not how the real plugin ranks. `--backend mcpvault` runs the real MCPVault server.
 
 ## What is deliberately not covered
 

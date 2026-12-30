@@ -4,7 +4,7 @@
 
 ## What it shows
 
-```
+```text
 [Widget 1 ·high 🧠] | 📦 jane-doe/widget-service 🌿 feature/status-line
 ▓▓▓░░░░░░░ 33% | 5h ▓░░░░░░░░░ 12% (3h 5m) | 7d ▓▓▓▓▓░░░░░ 55% (2d 4h)
 ```

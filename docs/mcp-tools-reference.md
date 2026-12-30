@@ -17,11 +17,11 @@ The `obsidian` MCP server is the connection that lets Claude Code read and write
 
 - Overwrite a file completely, or create a new one - *"write today's session as a daily note"*
 - Append to the end of a file without touching the rest - *"add an update to the bottom of today's daily note"*
-- Make a surgical edit to one heading, block, or frontmatter field - insert before/after it, replace it, or delete it - without regenerating the whole document. This is what keeps "update this doc with X" from silently rewriting unrelated sections - *"add a row to the Known Gotchas table, don't touch anything else"*
+- Make a surgical edit to one heading, block, or frontmatter field - insert before/after it, replace it, or delete it - without regenerating the whole document. In principle this keeps "update this doc with X" from rewriting unrelated sections (*"add a row to the Known Gotchas table, don't touch anything else"*), but read the caution below first
 
 > **Caution:** the surgical-edit tool is unreliable in at least one widely used version of this plugin. It can silently wipe a document down to just its heading. The rule in the vault's [`CLAUDE.md`](../CLAUDE.md) is to read the full note and write the full note back, even for small edits, until you have confirmed the surgical tool is trustworthy on your own vault and plugin version.
 
-## Organizing
+## Organising
 
 - Move or rename a file - Obsidian updates any internal links pointing at it automatically
 - Copy a file to a new location

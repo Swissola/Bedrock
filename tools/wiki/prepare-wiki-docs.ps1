@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Reads wiki-publish.json (copy wiki-publish.example.json to get started), and for each
-    listed document: strips the leading "# Title" heading (the wiki page title already
+    listed document: strips its frontmatter and the leading "# Title" heading (the wiki page title already
     carries that), and writes the result into an output folder ready for whatever
     platform-specific publish step your CI job runs next.
 
@@ -40,6 +40,9 @@ foreach ($doc in $config.documents) {
     }
 
     $content = Get-Content $doc.source -Raw -Encoding UTF8
+
+    # Drop the note's own frontmatter: the staged file gets a block of its own below.
+    $content = [regex]::new('\A---\r?\n[\s\S]*?\r?\n---\r?\n(\r?\n)*').Replace($content, '', 1)
 
     # Extract title from first h1 heading, or fall back to filename
     $titleMatch = [regex]::Match($content, '(?m)^# (.+)$')

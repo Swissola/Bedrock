@@ -17,7 +17,7 @@ The vault only pays off if it's part of how you work, not a separate chore. A ro
 Two optional shortcuts, both described in [`docs/automation.md`](../docs/automation.md):
 
 - The `/vault-context` command does step 2 in one go.
-- The `session-start-vault-context` hook (opt-in per repo) does it with no asking. A session in that repo starts with a short **pointer**: the path of the repo doc, the path and date of your latest note for that repo (and of up to three other contributors'), and the open items with their owners and ages, stale ones first. It does not load the notes themselves. The assistant reads them when the task needs them, or you run `/vault-context` to load them in full. It stays quiet on `resume`.
+- The `session-start-vault-context` hook (opt-in per repo) does it with no asking. A session in that repo starts with a short **pointer**: the path of the repo summary (marked to be read first) and of the repo doc, the path and date of your latest note for that repo (and of up to three other contributors'), and the open items with their owners and ages, stale ones first. It does not load the notes themselves. The assistant reads them when the task needs them, or you run `/vault-context` to load the summary, the handoffs and the open items. It stays quiet on `resume`.
 
 ## During the session
 
@@ -26,7 +26,7 @@ Two optional shortcuts, both described in [`docs/automation.md`](../docs/automat
 
 ## Ending a session
 
-1. **Ask your assistant to *"write today's session as a daily note"*** before you close down. It writes one note per repo you worked in, following the template in [`using-the-vault.md`](using-the-vault.md). First it works out your open items: it moves what the session finished to `## Closed`, adds the ones the session opened, leaves untouched ones where they are, and asks about the rest. The optional `/vault-log` command automates this step, including finding the folder and filename convention and appending to a same-day note for the same repo.
+1. **Ask your assistant to *"write today's session as a daily note"*** before you close down (from outside the vault and without the commands, [say where the conventions are](using-the-vault.md)). It writes one note per repo you worked in, following the template in [`using-the-vault.md`](using-the-vault.md). First it works out your open items: it moves what the session finished to `## Closed`, adds the ones the session opened, leaves untouched ones where they are, and asks about the rest. The optional `/vault-log` command automates this step, including finding the folder and filename convention and appending to a same-day note for the same repo.
 2. **Pull anything durable into `repos/` or `runbooks/`.** If a system is now understood or a procedure is worth repeating, ask for it to be written there and cross-linked. Don't leave it stranded in the daily note, where the next person won't think to look.
 3. **Check `git status`, commit, and push before you close down**, in the vault repo. The `post-merge` hook, if you've installed it, auto-commits its own doc updates locally as they happen, so they won't be lost, but it never pushes. If you don't push, nobody else gets the update. Pushing is the only way anyone else sees what changed, because there is no other notification, so an unpushed session might as well not have happened, for everyone else.
 
@@ -66,7 +66,7 @@ You want to add a repo that isn't in the vault yet, say, `widget-service`, and a
 6. Ask your assistant to **link the new doc from `index.md`'s Systems/Repos table** - an undiscoverable doc barely beats no doc at all.
 7. Do your actual work in `widget-service`.
 8. **The moment something durable comes up** (a decision, a gotcha), ask your assistant to update `repos/widget-service/index.md` there and then - don't wait until the end to decide what was worth keeping.
-9. **End of session**: ask your assistant to *"write today's session as a daily note"*.
+9. **End of session**: run `/vault-log`, or ask your assistant to *"read `runbooks/using-the-vault.md` in the vault and follow section 2 to write today's session as a daily note"*.
 10. **Hook considerations**: if `widget-service` doesn't have the optional `post-merge` hook installed, nothing happens automatically here - every vault write in this example was you explicitly asking for it. That's expected and fine; hooks are an optional layer on top of this, not a replacement for it.
 11. **This is the step it's easiest to forget**: everything your assistant just wrote landed as real files on disk *inside the vault repo's own folder*, but writing a file isn't the same as sharing it. Open a terminal in the **vault repo** (a different folder from `widget-service`) and run `git status`, you'll see the new `repos/widget-service/index.md` and today's daily note listed as changes. `git add`, `git commit`, then `git push` them from there, or nobody else will ever see today's work, no matter how good it is.
 

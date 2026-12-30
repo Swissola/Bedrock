@@ -28,7 +28,7 @@ There are four parts: the vault as source, a manifest, a prepare script, and a C
 
    From the repo root, copy it to `wiki-publish.json` (the name the script looks for by default), point each `source` at a file you want mirrored, and set `space` to your real space or site key.
 
-3. **A prepare script turns each source file into wiki-ready output.** `tools/wiki/prepare-wiki-docs.ps1` reads the manifest, strips the leading `# Title` heading (the wiki page title already carries that), and stages the result into `.wiki-stage/` (already in `.gitignore`). Run it from the repo root to see what would be published:
+3. **A prepare script turns each source file into wiki-ready output.** `tools/wiki/prepare-wiki-docs.ps1` reads the manifest, strips each file's frontmatter and leading `# Title` heading (the wiki page title already carries that), and stages the result into `.wiki-stage/` (already in `.gitignore`). Run it from the repo root to see what would be published:
 
    ```powershell
    pwsh tools/wiki/prepare-wiki-docs.ps1
