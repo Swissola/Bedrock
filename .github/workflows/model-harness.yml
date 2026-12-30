@@ -12,7 +12,7 @@ name: model harness (manual)
 #   - inputs are fixed choices, never free text, and reach the shell as env variables;
 #   - read-only permissions, pinned actions, a pinned CLI version, no network packages
 #     at run time (stub backend only), a time limit, one run at a time.
-# Setup steps for the environment and the secret: docs/automation.md.
+# Setup steps for the environment and the secret: docs/maintaining-workflows.md.
 
 on:
   workflow_dispatch:
