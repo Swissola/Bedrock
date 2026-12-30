@@ -171,16 +171,19 @@ test_warns_from_the_recorded_vault_root_file() {
   return $?
 }
 
-# With several vaults recorded, pushing any one of them is pushing a vault.
+# With several vaults recorded, pushing any one of them is pushing a vault. The first
+# listed one has its own unpushed commit, so falling back to it would warn.
 test_silent_when_pushing_a_vault_listed_second() {
   new_workdir
-  other_repo
   vault_ahead 2
+  local first="$VAULT"
+  VAULT="$WORK/second-vault"
+  init_repo "$VAULT" main
   mkdir -p "$FAKE_HOME/.claude/hook-configs"
-  printf '%s\n%s\n' "$(git -C "$OTHER" rev-parse --show-toplevel)" "$(git -C "$VAULT" rev-parse --show-toplevel)" > "$FAKE_HOME/.claude/hook-configs/vault-root"
+  printf '%s\n%s\n' "$(git -C "$first" rev-parse --show-toplevel)" "$(git -C "$VAULT" rev-parse --show-toplevel)" > "$FAKE_HOME/.claude/hook-configs/vault-root"
   run_hook "$VAULT" ""
   assert_eq "second listed vault: exit 0" "0" "$STATUS"
-  assert_silent "second listed vault: no warning" "$ERR"
+  assert_silent "second listed vault: no warning about the first one" "$ERR"
   drop_workdir
   return $?
 }

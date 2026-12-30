@@ -49,4 +49,4 @@ Because this repository is public and a pull request is untrusted text, it is bu
 - A second job, which never sees the token, has `pull-requests: write` and posts the comment.
 - The diff is cut at 400 KB and the comment at 6000 characters. The model is told to read the diff in chunks to its last line and to say if it could not. A very large pull request can still go unreviewed in part, so keep them small or split them.
 
-Treat the review like any other model output: it can miss things and it can be wrong. `tools/testing/test-structure.sh` checks that these properties still hold.
+Treat the review like any other model output: it can miss things and it can be wrong. `tools/testing/test-structure.sh` checks that the workflows still hold these properties.

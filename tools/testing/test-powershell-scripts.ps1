@@ -301,6 +301,13 @@ function Test-PrepareWiki {
     Assert-Lacks 'prepare-wiki-docs.ps1: the source frontmatter is removed' $f 'tags: [runbook]'
     Assert-Has 'prepare-wiki-docs.ps1: a later horizontal rule in the body is kept' $f "---`n`nAfter a rule."
 
+    # a doc that merely opens with a horizontal rule has no frontmatter, and an empty block is still one
+    $edge = [ordered]@{ 'docs/rule.md' = "---`n`nKeep this text.`n`n---`n`nAnd this.`n"; 'docs/empty.md' = "---`n---`n`nAfter an empty block.`n" }
+    $w4 = New-WikiWork @(@{ source = 'docs/rule.md' }, @{ source = 'docs/empty.md' }) $edge
+    $r = Invoke-Child $PrepareWiki -WorkDir $w4
+    Assert-Has 'prepare-wiki-docs.ps1: text between two rules is not taken for frontmatter' (Get-Staged $w4 'rule.md') 'Keep this text.'
+    Assert-Has 'prepare-wiki-docs.ps1: an empty frontmatter block is removed' (Get-Staged $w4 'empty.md') "title: empty`n---`n`nAfter an empty block."
+
     # title from the heading when the config gives none
     $w2 = New-WikiWork @(@{ source = 'docs/guide.md' }) $files
     $r = Invoke-Child $PrepareWiki -WorkDir $w2

@@ -79,7 +79,7 @@ You are done when `.obsidian/plugins/obsidian-local-rest-api/data.json` exists. 
 
 ## Quick path: run the setup script for steps 3 to 5
 
-Steps 0 and 2 are the parts that can't be scripted, because they are done by hand in Obsidian, once. The script checks Steps 1 and 2 itself, stops with a specific error if either isn't done yet, and then does steps 3 to 5. It detects your vault path from its own location and reads the API key straight out of the plugin's config, so there is nothing to copy and paste. It is safe to re-run at any point, including to fix a bad earlier MCP registration.
+Steps 0 and 2 (installing Obsidian and its plugin) are done by hand, once. The script checks that Claude Code (Step 1) and the plugin (Step 2) are in place, stops with a specific error if either isn't done yet, and then does steps 3 to 5. It detects your vault path from its own location and reads the API key straight out of the plugin's config, so there is nothing to copy and paste. It is safe to re-run at any point, including to fix a bad earlier MCP registration.
 
 **Windows.** Open `pwsh` (PowerShell 7 or later, not the legacy `powershell.exe`), then:
 

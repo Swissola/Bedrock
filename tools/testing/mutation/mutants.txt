@@ -37,6 +37,7 @@ pre-push@@pp4@@tools/hook-templates/pre-push@@s/worth bundling that too:"/worth 
 pre-push@@pp5@@tools/hook-templates/pre-push@@s/^touch "\$LAST_WARN_FILE".*$/:/@@the throttle marker is never written, so every push warns
 pre-push@@pp6@@tools/hook-templates/pre-push@@s/^} >&2$/}/@@the warning goes to stdout instead of stderr
 pre-push@@pp7@@tools/hook-templates/pre-push@@s/^    VAULT_ROOT="\$(head -n1 .*$/    :/@@the recorded vault-root file is ignored
+pre-push@@pp8@@tools/hook-templates/pre-push@@s/^    VAULT_ROOT="\$this_repo_root"$/    :/@@a vault listed second is not recognised as a vault
 
 # ---- session-start-vault-check ---------------------------------------------------------------
 session-start-vault-check@@ss1@@tools/hook-templates/session-start-vault-check@@s/if \[ "\$source_field" = "compact" \]; then/if false; then/@@a /compact is no longer skipped

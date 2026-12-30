@@ -42,7 +42,8 @@ foreach ($doc in $config.documents) {
     $content = Get-Content $doc.source -Raw -Encoding UTF8
 
     # Drop the note's own frontmatter: the staged file gets a block of its own below.
-    $content = [regex]::new('\A---\r?\n[\s\S]*?\r?\n---\r?\n(\r?\n)*').Replace($content, '', 1)
+    # Frontmatter is empty or starts with a "key:" line, so a doc opening with a horizontal rule is left alone.
+    $content = [regex]::new('\A---\r?\n(?:[A-Za-z_][\w -]*:[\s\S]*?\r?\n)??---\r?\n(\r?\n)*').Replace($content, '', 1)
 
     # Extract title from first h1 heading, or fall back to filename
     $titleMatch = [regex]::Match($content, '(?m)^# (.+)$')
